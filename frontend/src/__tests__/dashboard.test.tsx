@@ -7,7 +7,7 @@ vi.mock("@/lib/api", () => ({
   fetchSystemHealth: vi.fn().mockResolvedValue({
     status: "healthy",
     service: "CODEATLAS API",
-    version: "0.1.0",
+    version: "0.2.0",
     environment: "development",
     phase: "01-foundation",
     timestamp: "2026-12-25T10:00:00Z",
@@ -17,6 +17,7 @@ vi.mock("@/lib/api", () => ({
       qdrant: { status: "configured", detail: "Qdrant URL configured" },
     },
   }),
+  fetchRepositories: vi.fn().mockResolvedValue([]),
 }));
 
 describe("DashboardOverview", () => {
@@ -38,6 +39,6 @@ describe("DashboardOverview", () => {
     expect(screen.getByText("No repositories connected")).toBeInTheDocument();
 
     expect(await screen.findByText("CODEATLAS API")).toBeInTheDocument();
-    expect(screen.getByText("v0.1.0")).toBeInTheDocument();
+    expect(screen.getByText("v0.2.0")).toBeInTheDocument();
   });
 });

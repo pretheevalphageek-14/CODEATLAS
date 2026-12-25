@@ -3,35 +3,24 @@
 Base URL: `http://localhost:8000`
 
 ## Health Endpoints
+- `GET /health` — Root health probe.
+- `GET /api/v1/health` — Detailed service and dependency configuration status.
 
-### `GET /health`
-Root health probe for containers and load balancers.
+## Authentication (`/api/v1/auth`)
+- `GET /api/v1/auth/status` — Returns `{ authenticated, github_oauth_configured, user }` (never exposes OAuth tokens).
+- `GET /api/v1/auth/github/login` — Generates CSRF state and returns `{ authorize_url, state }`.
+- `GET /api/v1/auth/github/callback` — Exchanges OAuth `code`, encrypts token with Fernet, upserts `User` + `GitHubAccount`, sets HTTP-only `codeatlas_session` cookie, and redirects to frontend.
+- `POST /api/v1/auth/logout` — Clears session cookie.
 
-### `GET /api/v1/health`
-Returns structured service status, version, environment, active phase, UTC timestamp, and dependency configuration status (`postgresql`, `redis`, `qdrant`).
-
-Example response:
-```json
-{
-  "status": "healthy",
-  "service": "CODEATLAS API",
-  "version": "0.1.0",
-  "environment": "development",
-  "phase": "01-foundation",
-  "timestamp": "2026-12-25T09:53:16Z",
-  "dependencies": {
-    "postgresql": {
-      "status": "configured",
-      "detail": "Database URL configured (live connection check added in Phase 02)"
-    },
-    "redis": {
-      "status": "configured",
-      "detail": "Redis URL configured"
-    },
-    "qdrant": {
-      "status": "configured",
-      "detail": "Qdrant URL configured (vector indexing added in Phase 04)"
-    }
-  }
-}
-```
+## Repositories (`/api/v1/repositories`)
+- `GET /api/v1/repositories` — Lists connected repositories accessible to the current user.
+- `GET /api/v1/repositories/github` — Lists repositories from the authenticated user's GitHub account.
+- `POST /api/v1/repositories` — Connects a repository (`{ "repository": "owner/repo", "branch": "main" }`) and syncs metadata + branches.
+- `GET /api/v1/repositories/{repo_id}` — Returns repository metadata.
+- `DELETE /api/v1/repositories/{repo_id}` — Removes a connected repository.
+- `GET /api/v1/repositories/{repo_id}/branches` — Lists cached branches.
+- `PATCH /api/v1/repositories/{repo_id}/branch` — Switches active branch (`{ "branch": "dev" }`).
+- `GET /api/v1/repositories/{repo_id}/tree?branch=...` — Fetches recursive file/folder tree.
+- `GET /api/v1/repositories/{repo_id}/file?path=...&branch=...` — Fetches decoded UTF-8 file content.
+- `GET /api/v1/repositories/{repo_id}/commits?branch=...` — Fetches recent commit history.
+- `GET /api/v1/repositories/{repo_id}/languages` — Fetches language byte breakdown.

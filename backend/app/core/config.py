@@ -10,16 +10,23 @@ class Settings(BaseSettings):
 
     app_name: str = "CODEATLAS"
     app_env: str = "development"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     debug: bool = True
 
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000
     cors_origins: str = "http://localhost:3000"
+    frontend_url: str = "http://localhost:3000"
 
-    database_url: str = "postgresql+asyncpg://codeatlas:change_me_in_local_env@localhost:5432/codeatlas"
+    database_url: str = "sqlite+aiosqlite:///./codeatlas.db"
     redis_url: str = "redis://localhost:6379/0"
     qdrant_url: str = "http://localhost:6333"
+
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    github_redirect_uri: str = "http://localhost:8000/api/v1/auth/github/callback"
+    jwt_secret_key: str = "dev-insecure-jwt-secret-change-in-production"
+    token_encryption_key: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -31,6 +38,11 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> List[str]:
         """Parse comma-separated CORS origins into a clean list."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def github_oauth_configured(self) -> bool:
+        """Return True when GitHub OAuth client ID and secret are configured."""
+        return bool(self.github_client_id.strip() and self.github_client_secret.strip())
 
 
 @lru_cache

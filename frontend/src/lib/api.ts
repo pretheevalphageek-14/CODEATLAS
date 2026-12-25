@@ -13,21 +13,215 @@ export interface HealthResponse {
   dependencies: Record<string, ServiceCheck>;
 }
 
+export interface UserOut {
+  id: number;
+  username: string;
+  email: string | null;
+  avatar_url: string | null;
+  github_login: string | null;
+}
+
+export interface AuthStatusResponse {
+  authenticated: boolean;
+  github_oauth_configured: boolean;
+  user: UserOut | null;
+}
+
+export interface RepositoryOut {
+  id: number;
+  owner: string;
+  name: string;
+  full_name: string;
+  description: string | null;
+  html_url: string;
+  default_branch: string;
+  selected_branch: string;
+  primary_language: string | null;
+  is_private: boolean;
+  stars_count: number;
+  forks_count: number;
+  open_issues_count: number;
+  indexing_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GitHubRemoteRepoOut {
+  github_repo_id: number;
+  full_name: string;
+  owner: string;
+  name: string;
+  description: string | null;
+  html_url: string;
+  default_branch: string;
+  primary_language: string | null;
+  is_private: boolean;
+  stars_count: number;
+  forks_count: number;
+}
+
+export interface BranchOut {
+  name: string;
+  commit_sha: string;
+  is_protected: boolean;
+}
+
+export interface FileTreeNode {
+  path: string;
+  name: string;
+  type: "blob" | "tree";
+  size: number | null;
+  sha: string;
+}
+
+export interface FileTreeResponse {
+  repository_id: number;
+  full_name: string;
+  branch: string;
+  truncated: boolean;
+  entries: FileTreeNode[];
+}
+
+export interface FileContentResponse {
+  repository_id: number;
+  path: string;
+  branch: string;
+  size: number;
+  encoding: string;
+  content: string;
+}
+
+export interface CommitOut {
+  sha: string;
+  message: string;
+  author_name: string;
+  author_login: string | null;
+  committed_at: string;
+  html_url: string;
+}
+
+export interface LanguagesResponse {
+  repository_id: number;
+  languages: Record<string, number>;
+}
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
-export async function fetchSystemHealth(): Promise<HealthResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/health`, {
-    method: "GET",
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    credentials: "include",
     headers: {
       Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
     },
     cache: "no-store",
   });
 
   if (!response.ok) {
-    throw new Error(`Backend health check failed with status ${response.status}`);
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const err = (await response.json()) as { detail?: string };
+      if (err?.detail) message = err.detail;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(message);
   }
 
-  return response.json() as Promise<HealthResponse>;
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export function fetchSystemHealth(): Promise<HealthResponse> {
+  return apiRequest<HealthResponse>("/api/v1/health");
+}
+
+export function fetchAuthStatus(): Promise<AuthStatusResponse> {
+  return apiRequest<AuthStatusResponse>("/api/v1/auth/status");
+}
+
+export function fetchGitHubLoginUrl(): Promise<{ authorize_url: string; state: string }> {
+  return apiRequest<{ authorize_url: string; state: string }>("/api/v1/auth/github/login");
+}
+
+export function logoutUser(): Promise<{ status: string }> {
+  return apiRequest<{ status: string }>("/api/v1/auth/logout", { method: "POST" });
+}
+
+export function fetchRepositories(): Promise<RepositoryOut[]> {
+  return apiRequest<RepositoryOut[]>("/api/v1/repositories");
+}
+
+export function fetchGitHubRemoteRepos(): Promise<GitHubRemoteRepoOut[]> {
+  return apiRequest<GitHubRemoteRepoOut[]>("/api/v1/repositories/github");
+}
+
+export function connectRepository(
+  repository: string,
+  branch?: string
+): Promise<RepositoryOut> {
+  return apiRequest<RepositoryOut>("/api/v1/repositories", {
+    method: "POST",
+    body: JSON.stringify({ repository, branch }),
+  });
+}
+
+export function fetchRepository(repoId: number | string): Promise<RepositoryOut> {
+  return apiRequest<RepositoryOut>(`/api/v1/repositories/${repoId}`);
+}
+
+export function deleteRepository(repoId: number): Promise<void> {
+  return apiRequest<void>(`/api/v1/repositories/${repoId}`, { method: "DELETE" });
+}
+
+export function fetchBranches(repoId: number | string): Promise<BranchOut[]> {
+  return apiRequest<BranchOut[]>(`/api/v1/repositories/${repoId}/branches`);
+}
+
+export function selectBranch(
+  repoId: number | string,
+  branch: string
+): Promise<RepositoryOut> {
+  return apiRequest<RepositoryOut>(`/api/v1/repositories/${repoId}/branch`, {
+    method: "PATCH",
+    body: JSON.stringify({ branch }),
+  });
+}
+
+export function fetchRepositoryTree(
+  repoId: number | string,
+  branch?: string
+): Promise<FileTreeResponse> {
+  const query = branch ? `?branch=${encodeURIComponent(branch)}` : "";
+  return apiRequest<FileTreeResponse>(`/api/v1/repositories/${repoId}/tree${query}`);
+}
+
+export function fetchFileContent(
+  repoId: number | string,
+  path: string,
+  branch?: string
+): Promise<FileContentResponse> {
+  const params = new URLSearchParams({ path });
+  if (branch) params.set("branch", branch);
+  return apiRequest<FileContentResponse>(
+    `/api/v1/repositories/${repoId}/file?${params.toString()}`
+  );
+}
+
+export function fetchCommits(
+  repoId: number | string,
+  branch?: string
+): Promise<CommitOut[]> {
+  const query = branch ? `?branch=${encodeURIComponent(branch)}` : "";
+  return apiRequest<CommitOut[]>(`/api/v1/repositories/${repoId}/commits${query}`);
+}
+
+export function fetchLanguages(repoId: number | string): Promise<LanguagesResponse> {
+  return apiRequest<LanguagesResponse>(`/api/v1/repositories/${repoId}/languages`);
 }

@@ -1,6 +1,8 @@
 # Database Schema
 
-## Phase 01 Status
-SQLAlchemy `Base` declarative metadata is initialized in `backend/app/database/session.py`, and PostgreSQL 16 is configured in `docker-compose.yml`.
+## Phase 02 Tables
 
-Relational tables (`users`, `github_accounts`, `repositories`, `repository_branches`, `repository_files`, `code_chunks`, `analysis_reports`, `conversations`, `messages`, `indexing_jobs`, `pull_requests`, `security_findings`) and Alembic migrations will be introduced starting in Phase 02.
+- `users`: `id`, `username` (unique), `email`, `avatar_url`, `created_at`
+- `github_accounts`: `id`, `user_id` (FK `users.id`), `github_user_id` (unique), `github_login`, `encrypted_access_token` (Fernet-encrypted), `scope`, `updated_at`
+- `repositories`: `id`, `owner_user_id` (FK `users.id`, nullable for public repos), `github_repo_id`, `owner`, `name`, `full_name`, `description`, `html_url`, `default_branch`, `selected_branch`, `primary_language`, `is_private`, `stars_count`, `forks_count`, `open_issues_count`, `indexing_status`, `created_at`, `updated_at`
+- `repository_branches`: `id`, `repository_id` (FK `repositories.id`), `name`, `commit_sha`, `is_protected`

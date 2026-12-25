@@ -16,9 +16,10 @@ import {
   Server,
   ShieldCheck,
   Sparkles,
+  Star,
 } from "lucide-react";
 import Link from "next/link";
-import { fetchSystemHealth } from "@/lib/api";
+import { fetchRepositories, fetchSystemHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface KpiCardProps {
@@ -69,6 +70,11 @@ export function DashboardOverview() {
     refetchInterval: 30_000,
   });
 
+  const { data: repos = [] } = useQuery({
+    queryKey: ["repositories"],
+    queryFn: fetchRepositories,
+  });
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -97,19 +103,23 @@ export function DashboardOverview() {
         </div>
       </div>
 
-      {/* KPI Row — Honest Empty States (No fabricated metrics) */}
+      {/* KPI Row — Live Connected Repositories + Honest Empty States */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title="Connected Repositories"
-          value="0"
-          subtitle="No repositories connected yet (Phase 02)"
+          value={String(repos.length)}
+          subtitle={
+            repos.length === 0
+              ? "Connect a repository in Repositories"
+              : `${repos.length} active GitHub ${repos.length === 1 ? "repository" : "repositories"}`
+          }
           icon={FolderGit2}
           accent="blue"
         />
         <KpiCard
           title="Indexed Files"
           value="0"
-          subtitle="Awaiting repository ingestion (Phase 03)"
+          subtitle="Awaiting AST & vector indexing (Phase 03)"
           icon={FileCode2}
           accent="violet"
         />
@@ -153,7 +163,7 @@ export function DashboardOverview() {
               No repository activity recorded yet
             </p>
             <p className="mt-1 max-w-md text-[11px] text-zinc-500">
-              Activity charts will populate automatically once GitHub repositories are connected and indexed.
+              Activity charts will populate automatically once repository indexing begins in Phase 03.
             </p>
           </div>
         </div>
@@ -264,17 +274,44 @@ export function DashboardOverview() {
                 Recent Repositories
               </h2>
             </div>
-            <span className="text-[11px] font-mono text-zinc-500">0 total</span>
+            <span className="text-[11px] font-mono text-zinc-500">
+              {repos.length} total
+            </span>
           </div>
-          <div className="mt-4 flex flex-col items-center justify-center py-8 text-center">
-            <FolderGit2 className="h-6 w-6 text-zinc-600 mb-2" />
-            <p className="text-xs font-medium text-zinc-300">
-              No repositories connected
-            </p>
-            <p className="mt-1 text-[11px] text-zinc-500">
-              GitHub OAuth and repository sync will be enabled in Phase 02.
-            </p>
-          </div>
+          {repos.length === 0 ? (
+            <div className="mt-4 flex flex-col items-center justify-center py-8 text-center">
+              <FolderGit2 className="h-6 w-6 text-zinc-600 mb-2" />
+              <p className="text-xs font-medium text-zinc-300">
+                No repositories connected
+              </p>
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Connect a GitHub repository to start exploring its structure.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-3 divide-y divide-[#262830]">
+              {repos.slice(0, 4).map((repo) => (
+                <Link
+                  key={repo.id}
+                  href={`/repositories/${repo.id}`}
+                  className="flex items-center justify-between py-2.5 hover:text-blue-400 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-zinc-200">
+                      {repo.full_name}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {repo.primary_language || "Unknown"} · {repo.selected_branch}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400 shrink-0">
+                    <Star className="h-3 w-3" />
+                    {repo.stars_count}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Latest AI Insights */}
