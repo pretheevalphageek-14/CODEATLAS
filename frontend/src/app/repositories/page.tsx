@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ExternalLink,
   FolderGit2,
+  FolderOpen,
   GitBranch,
   Lock,
   Plus,
@@ -21,11 +22,15 @@ import {
   fetchAuthStatus,
   fetchGitHubRemoteRepos,
   fetchRepositories,
+  openLocalProject,
 } from "@/lib/api";
+import { isTauriRuntime, pickLocalFolder } from "@/lib/desktop";
 
 export default function RepositoriesPage() {
   const queryClient = useQueryClient();
   const [repoInput, setRepoInput] = useState("");
+  const [localPath, setLocalPath] = useState("");
+  const [exclusions, setExclusions] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const { data: auth } = useQuery({
@@ -62,6 +67,31 @@ export default function RepositoriesPage() {
       await queryClient.invalidateQueries({ queryKey: ["repositories"] });
     },
   });
+
+  const localMutation = useMutation({
+    mutationFn: ({ path, excluded }: { path: string; excluded: string[] }) =>
+      openLocalProject(path, excluded),
+    onSuccess: async () => {
+      setLocalPath("");
+      setErrorMsg(null);
+      await queryClient.invalidateQueries({ queryKey: ["repositories"] });
+    },
+    onError: (err) => {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to open local folder");
+    },
+  });
+
+  const handleBrowseFolder = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await pickLocalFolder();
+    if (picked) {
+      const excluded = exclusions
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
+      localMutation.mutate({ path: picked, excluded });
+    }
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -125,6 +155,65 @@ export default function RepositoriesPage() {
               <span>{errorMsg}</span>
             </div>
           )}
+        </div>
+
+        {/* Open Local Project */}
+        <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-medium text-zinc-100">
+                Open Local Project Folder
+              </h2>
+              <p className="mt-0.5 text-[11px] text-zinc-500">
+                Scan and index a local repository safely on disk without uploading source code.
+              </p>
+            </div>
+            {isTauriRuntime() && (
+              <button
+                type="button"
+                onClick={handleBrowseFolder}
+                disabled={localMutation.isPending}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Browse Folder
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
+            <input
+              type="text"
+              value={localPath}
+              onChange={(e) => setLocalPath(e.target.value)}
+              placeholder="Local path (e.g. X:\AMRITA\Project\my-repo)"
+              className="h-9 flex-1 rounded-md border border-[#262830] bg-[#111216] px-3 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
+            />
+            <input
+              type="text"
+              value={exclusions}
+              onChange={(e) => setExclusions(e.target.value)}
+              placeholder="Extra excluded dirs (comma-separated)"
+              className="h-9 sm:w-64 rounded-md border border-[#262830] bg-[#111216] px-3 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={!localPath.trim() || localMutation.isPending}
+              onClick={() =>
+                localMutation.mutate({
+                  path: localPath.trim(),
+                  excluded: exclusions
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                })
+              }
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-[#262830] bg-[#111216] px-4 text-xs font-medium text-zinc-200 hover:border-zinc-700 disabled:opacity-50"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              Open Path
+            </button>
+          </div>
         </div>
 
         {/* Connected Repositories List */}

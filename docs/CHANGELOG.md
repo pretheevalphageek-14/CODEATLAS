@@ -1,5 +1,12 @@
 # Changelog
 
+## Desktop Phases D03–D07 — Complete Desktop Application (`1.1.0`)
+- **Phase D03 (Native Project Management):** Added `local_project_service.py`, `/api/v1/local-projects/*`, native Tauri folder picker (`pickLocalFolder`), and Welcome Screen (`/`).
+- **Phase D04 (Managed Backend Lifecycle):** Implemented OS AppData SQLite persistence (`get_default_appdata_db_url`), dynamic loopback port allocation, managed FastAPI startup/shutdown in `src-tauri/src/lib.rs`, and dynamic `resolveBackendUrl()` in the frontend.
+- **Phase D05 (Desktop Intelligence):** Unified `indexing_service.py` and `/repositories/{id}/{tree,file,languages}` to support local projects seamlessly across AST parsing, architecture mapping, AI assistant, bug/security scans, docs, and analytics.
+- **Phase D06 (Native Experience):** Added Tauri application menus (`File`, `Navigate`), global keyboard shortcuts (`Ctrl+K`, `Ctrl+1..8`), persistent UI preferences, bottom desktop status bar, native Save dialog, and desktop notifications.
+- **Phase D07 (Packaging & Docs):** Configured Windows NSIS/MSI bundle settings in `tauri.conf.json`, added `scripts/build-desktop.ps1` and `docs/DESKTOP_PACKAGING.md`.
+
 ## Desktop Phase D02 — Tauri Desktop Foundation
 - Integrated Tauri 2 (`@tauri-apps/api`, `@tauri-apps/cli`) and scaffolded `src-tauri/` (`Cargo.toml`, `tauri.conf.json`, `capabilities/default.json`, `src/main.rs`, `src/lib.rs`, `icons/icon.png`, `icons/icon.ico`).
 - Configured Next.js static export (`output: "export"`, `images: { unoptimized: true }`) and migrated `/repositories/[id]/*` dynamic routes to static-export-compatible query-parameter routes (`/repositories/detail`, `/repositories/files`, `/repositories/architecture`).

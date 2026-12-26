@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -26,10 +26,14 @@ import {
   User,
   X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartupSplash } from "@/components/layout/startup-splash";
 import { fetchSystemHealth } from "@/lib/api";
-import { getDesktopRuntimeInfo, type DesktopRuntimeInfo } from "@/lib/desktop";
+import {
+  getDesktopRuntimeInfo,
+  isTauriRuntime,
+  type DesktopRuntimeInfo,
+} from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui-store";
 
@@ -61,6 +65,8 @@ export function AppShell({
   breadcrumb?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const {
     sidebarCollapsed,
     mobileMenuOpen,
@@ -74,6 +80,49 @@ export function AppShell({
   useEffect(() => {
     getDesktopRuntimeInfo().then(setDesktopInfo);
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      const routeMap: Record<string, string> = {
+        "1": "/dashboard",
+        "2": "/repositories",
+        "3": "/architecture",
+        "4": "/assistant",
+        "5": "/bugs",
+        "6": "/security",
+        "7": "/documentation",
+        "8": "/analytics",
+      };
+      if (routeMap[key]) {
+        e.preventDefault();
+        router.push(routeMap[key]);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [router]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let unlisten: (() => void) | undefined;
+    import("@tauri-apps/api/event").then(({ listen }) => {
+      listen<string>("menu-navigate", (event) => {
+        if (event.payload) router.push(event.payload);
+      }).then((fn) => {
+        unlisten = fn;
+      });
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [router]);
 
   const { data: health, isError, isLoading } = useQuery({
     queryKey: ["system-health"],
@@ -272,6 +321,7 @@ export function AppShell({
             <div className="relative hidden sm:block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
               <input
+                ref={searchInputRef}
                 type="text"
                 readOnly
                 placeholder="Search symbols, files, repos... (⌘K)"
@@ -336,6 +386,20 @@ export function AppShell({
 
         {/* Page Body */}
         <main className="flex-1 p-4 lg:p-6">{children}</main>
+
+        {/* Desktop Status Bar */}
+        <footer className="flex h-7 items-center justify-between border-t border-[#262830] bg-[#0f1014] px-4 text-[10px] font-mono text-zinc-500">
+          <div className="flex items-center gap-3">
+            <span>{desktopInfo ? `CODEATLAS Desktop (${desktopInfo.platform})` : "CODEATLAS Web"}</span>
+            <span>·</span>
+            <span>{activeWorkspace}</span>
+          </div>
+          <div className="hidden sm:flex items-center gap-3">
+            <span>Ctrl+K Search</span>
+            <span>·</span>
+            <span>Ctrl+1..8 Navigate</span>
+          </div>
+        </footer>
       </div>
     </div>
   );

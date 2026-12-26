@@ -24,6 +24,12 @@ from app.schemas.repository import (
     RepositoryOut,
 )
 from app.services.github_service import GitHubService
+from app.services.local_project_service import (
+    compute_local_languages,
+    list_local_tree,
+    read_local_file,
+    validate_local_directory,
+)
 from app.services.repository_service import (
     connect_repository,
     get_accessible_repository,
@@ -169,6 +175,18 @@ async def get_repository_file_tree(
     """Fetch recursive file & folder tree for a repository branch."""
     repo = await get_accessible_repository(db, repo_id, user_id)
     target_branch = branch or repo.selected_branch
+    if repo.source_type == "local" and repo.local_path:
+        root = validate_local_directory(repo.local_path)
+        exclusions = [x for x in (repo.excluded_dirs or "").split(",") if x]
+        raw_entries = list_local_tree(root, extra_exclusions=exclusions)
+        return FileTreeResponse(
+            repository_id=repo.id,
+            full_name=repo.full_name,
+            branch=target_branch,
+            truncated=len(raw_entries) >= 5000,
+            entries=[FileTreeNode(**item) for item in raw_entries],
+        )
+
     token = await get_user_github_token(db, user_id, settings)
     github = GitHubService(settings)
     tree_data = await github.get_repository_tree(
@@ -212,6 +230,18 @@ async def get_repository_file(
     """Fetch decoded source file content from GitHub."""
     repo = await get_accessible_repository(db, repo_id, user_id)
     target_branch = branch or repo.selected_branch
+    if repo.source_type == "local" and repo.local_path:
+        root = validate_local_directory(repo.local_path)
+        data = read_local_file(root, path)
+        return FileContentResponse(
+            repository_id=repo.id,
+            path=data["path"],
+            branch=target_branch,
+            size=data["size"],
+            encoding=data["encoding"],
+            content=data["content"],
+        )
+
     token = await get_user_github_token(db, user_id, settings)
     github = GitHubService(settings)
     data = await github.get_file_content(
@@ -239,6 +269,8 @@ async def get_repository_commits(
     """Fetch recent commit history for a repository branch."""
     repo = await get_accessible_repository(db, repo_id, user_id)
     target_branch = branch or repo.selected_branch
+    if repo.source_type == "local":
+        return []
     token = await get_user_github_token(db, user_id, settings)
     github = GitHubService(settings)
     commits = await github.list_commits(
@@ -278,6 +310,11 @@ async def get_repository_languages(
 ) -> LanguagesResponse:
     """Fetch programming language distribution for a repository."""
     repo = await get_accessible_repository(db, repo_id, user_id)
+    if repo.source_type == "local" and repo.local_path:
+        root = validate_local_directory(repo.local_path)
+        return LanguagesResponse(
+            repository_id=repo.id, languages=compute_local_languages(root)
+        )
     token = await get_user_github_token(db, user_id, settings)
     github = GitHubService(settings)
     languages = await github.get_languages(repo.owner, repo.name, access_token=token)

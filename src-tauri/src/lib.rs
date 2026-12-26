@@ -1,4 +1,12 @@
 use serde::Serialize;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{Emitter, Manager, RunEvent};
 
 #[derive(Serialize)]
 pub struct DesktopRuntimeInfo {
@@ -6,22 +14,185 @@ pub struct DesktopRuntimeInfo {
     pub app_version: &'static str,
     pub platform: &'static str,
     pub is_desktop: bool,
+    pub backend_url: String,
+}
+
+pub struct BackendState {
+    pub child: Mutex<Option<Child>>,
+    pub port: Mutex<u16>,
+}
+
+fn find_available_port() -> u16 {
+    if is_backend_healthy(8000) {
+        return 8000;
+    }
+    TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .map(|addr| addr.port())
+        .unwrap_or(8000)
+}
+
+fn is_backend_healthy(port: u16) -> bool {
+    let addr = format!("127.0.0.1:{}", port);
+    if let Ok(mut stream) = TcpStream::connect_timeout(
+        &addr.parse().expect("valid socket addr"),
+        Duration::from_millis(350),
+    ) {
+        let _ = stream.write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+        let mut buf = [0u8; 64];
+        if let Ok(n) = stream.read(&mut buf) {
+            let text = String::from_utf8_lossy(&buf[..n]);
+            return text.contains("200 OK");
+        }
+    }
+    false
+}
+
+fn resolve_backend_paths() -> Option<(PathBuf, PathBuf)> {
+    let cwd = std::env::current_dir().ok()?;
+    let candidates = [cwd.join("backend"), cwd.join("..").join("backend")];
+    for backend_dir in candidates {
+        if backend_dir.exists() {
+            let venv_win = backend_dir.join(".venv").join("Scripts").join("python.exe");
+            let venv_unix = backend_dir.join(".venv").join("bin").join("python");
+            let python_bin = if venv_win.exists() {
+                venv_win
+            } else if venv_unix.exists() {
+                venv_unix
+            } else {
+                PathBuf::from("python")
+            };
+            return Some((backend_dir, python_bin));
+        }
+    }
+    None
+}
+
+fn spawn_local_backend(port: u16) -> Option<Child> {
+    if is_backend_healthy(port) {
+        return None;
+    }
+    let (backend_dir, python_bin) = resolve_backend_paths()?;
+    let child = Command::new(python_bin)
+        .args([
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            &port.to_string(),
+        ])
+        .current_dir(backend_dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+
+    for _ in 0..20 {
+        if is_backend_healthy(port) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Some(child)
 }
 
 #[tauri::command]
-fn get_desktop_runtime_info() -> DesktopRuntimeInfo {
+fn get_desktop_runtime_info(state: tauri::State<'_, BackendState>) -> DesktopRuntimeInfo {
+    let port = *state.port.lock().unwrap();
     DesktopRuntimeInfo {
         app_name: "CODEATLAS",
         app_version: env!("CARGO_PKG_VERSION"),
         platform: std::env::consts::OS,
         is_desktop: true,
+        backend_url: format!("http://127.0.0.1:{}", port),
     }
+}
+
+#[tauri::command]
+fn get_backend_url(state: tauri::State<'_, BackendState>) -> String {
+    let port = *state.port.lock().unwrap();
+    format!("http://127.0.0.1:{}", port)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_desktop_runtime_info])
-        .run(tauri::generate_context!())
-        .expect("error while running CODEATLAS desktop application");
+    let port = find_available_port();
+    let child = spawn_local_backend(port);
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_shell::init())
+        .manage(BackendState {
+            child: Mutex::new(child),
+            port: Mutex::new(port),
+        })
+        .setup(|app| {
+            let open_local = MenuItem::with_id(app, "nav:/repositories", "Open Local Project...", true, Some("CmdOrCtrl+O"))?;
+            let settings = MenuItem::with_id(app, "nav:/settings", "Settings", true, Some("CmdOrCtrl+,"))?;
+            let file_menu = Submenu::with_items(
+                app,
+                "File",
+                true,
+                &[&open_local, &settings, &PredefinedMenuItem::separator(app)?, &PredefinedMenuItem::quit(app, None)?],
+            )?;
+
+            let nav_overview = MenuItem::with_id(app, "nav:/dashboard", "Overview", true, Some("CmdOrCtrl+1"))?;
+            let nav_repos = MenuItem::with_id(app, "nav:/repositories", "Repositories", true, Some("CmdOrCtrl+2"))?;
+            let nav_arch = MenuItem::with_id(app, "nav:/architecture", "Architecture", true, Some("CmdOrCtrl+3"))?;
+            let nav_ai = MenuItem::with_id(app, "nav:/assistant", "AI Assistant", true, Some("CmdOrCtrl+4"))?;
+            let nav_bugs = MenuItem::with_id(app, "nav:/bugs", "Bug Analysis", true, Some("CmdOrCtrl+5"))?;
+            let nav_sec = MenuItem::with_id(app, "nav:/security", "Security", true, Some("CmdOrCtrl+6"))?;
+            let nav_docs = MenuItem::with_id(app, "nav:/documentation", "Documentation", true, Some("CmdOrCtrl+7"))?;
+            let nav_analytics = MenuItem::with_id(app, "nav:/analytics", "Analytics", true, Some("CmdOrCtrl+8"))?;
+
+            let nav_menu = Submenu::with_items(
+                app,
+                "Navigate",
+                true,
+                &[
+                    &nav_overview,
+                    &nav_repos,
+                    &nav_arch,
+                    &nav_ai,
+                    &nav_bugs,
+                    &nav_sec,
+                    &nav_docs,
+                    &nav_analytics,
+                ],
+            )?;
+
+            let menu = Menu::with_items(app, &[&file_menu, &nav_menu])?;
+            app.set_menu(menu)?;
+
+            app.on_menu_event(|app_handle, event| {
+                let id = event.id().as_ref();
+                if let Some(route) = id.strip_prefix("nav:") {
+                    let _ = app_handle.emit("menu-navigate", route);
+                }
+            });
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_desktop_runtime_info,
+            get_backend_url
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building CODEATLAS desktop application");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::Exit = event {
+            let state = app_handle.state::<BackendState>();
+            if let Ok(mut guard) = state.child.lock() {
+                if let Some(mut proc) = guard.take() {
+                    let _ = proc.kill();
+                    let _ = proc.wait();
+                }
+            }
+        }
+    });
 }

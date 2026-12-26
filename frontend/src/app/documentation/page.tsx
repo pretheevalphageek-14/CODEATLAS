@@ -10,6 +10,7 @@ import {
   fetchRepositories,
   generateDocumentation,
 } from "@/lib/api";
+import { saveMarkdownFile, sendDesktopNotification } from "@/lib/desktop";
 
 const DOC_TYPES = [
   { value: "readme", label: "README" },
@@ -58,15 +59,15 @@ export default function DocumentationPage() {
     },
   });
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!draftMarkdown) return;
-    const blob = new Blob([draftMarkdown], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${docType}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const saved = await saveMarkdownFile(`${docType}.md`, draftMarkdown);
+    if (saved) {
+      await sendDesktopNotification(
+        "Documentation Exported",
+        `Saved ${docType}.md successfully.`
+      );
+    }
   };
 
   return (

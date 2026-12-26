@@ -19,6 +19,11 @@ from app.models.repository import Repository
 from app.services.code_intelligence.ast_parser import parse_source_code
 from app.services.code_intelligence.file_filter import detect_language, should_index_file
 from app.services.github_service import GitHubService
+from app.services.local_project_service import (
+    list_local_tree,
+    read_local_file,
+    validate_local_directory,
+)
 from app.services.repository_service import get_user_github_token
 
 # Track active background indexing tasks for cancellation
@@ -49,15 +54,27 @@ async def run_indexing_pipeline(
             repo.indexing_status = "indexing"
             await db.commit()
 
-            token = await get_user_github_token(db, user_id, settings)
-            github = GitHubService(settings)
-
-            tree_data = await github.get_repository_tree(
-                repo.owner, repo.name, job.branch, access_token=token
+            is_local = repo.source_type == "local" and bool(repo.local_path)
+            local_root = (
+                validate_local_directory(repo.local_path) if is_local and repo.local_path else None
             )
+
+            if is_local and local_root is not None:
+                exclusions = [x for x in (repo.excluded_dirs or "").split(",") if x]
+                tree_entries = list_local_tree(local_root, extra_exclusions=exclusions)
+                token = None
+                github = None
+            else:
+                token = await get_user_github_token(db, user_id, settings)
+                github = GitHubService(settings)
+                tree_data = await github.get_repository_tree(
+                    repo.owner, repo.name, job.branch, access_token=token
+                )
+                tree_entries = tree_data.get("tree", [])
+
             blobs = [
                 item
-                for item in tree_data.get("tree", [])
+                for item in tree_entries
                 if item.get("type") == "blob"
                 and should_index_file(item.get("path", ""), item.get("size"))
             ]
@@ -106,9 +123,13 @@ async def run_indexing_pipeline(
                     await db.commit()
                     continue
 
-                file_payload = await github.get_file_content(
-                    repo.owner, repo.name, path=path, ref=job.branch, access_token=token
-                )
+                if is_local and local_root is not None:
+                    file_payload = read_local_file(local_root, path)
+                else:
+                    assert github is not None
+                    file_payload = await github.get_file_content(
+                        repo.owner, repo.name, path=path, ref=job.branch, access_token=token
+                    )
                 content = file_payload["content"]
                 parsed = parse_source_code(path, language, content)
 

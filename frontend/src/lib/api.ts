@@ -1,3 +1,5 @@
+import { resolveBackendUrl } from "@/lib/desktop";
+
 export interface ServiceCheck {
   status: "configured" | "unconfigured" | "reachable" | "unreachable";
   detail: string;
@@ -32,6 +34,8 @@ export interface RepositoryOut {
   owner: string;
   name: string;
   full_name: string;
+  source_type?: string;
+  local_path?: string | null;
   description: string | null;
   html_url: string;
   default_branch: string;
@@ -312,11 +316,9 @@ export interface GlobalAnalyticsOverview {
   average_health_score: number | null;
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
-
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const baseUrl = await resolveBackendUrl();
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     credentials: "include",
     headers: {
@@ -610,4 +612,18 @@ export function fetchRepositoryAnalytics(
   return apiRequest<RepositoryAnalyticsOut>(
     `/api/v1/repositories/${repoId}/analytics`
   );
+}
+
+export function openLocalProject(
+  path: string,
+  excludedDirs: string[] = []
+): Promise<RepositoryOut> {
+  return apiRequest<RepositoryOut>("/api/v1/local-projects/open", {
+    method: "POST",
+    body: JSON.stringify({ path, excluded_dirs: excludedDirs }),
+  });
+}
+
+export function fetchRecentProjects(): Promise<RepositoryOut[]> {
+  return apiRequest<RepositoryOut[]>("/api/v1/local-projects/recent");
 }

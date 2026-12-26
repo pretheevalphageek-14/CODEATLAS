@@ -21,4 +21,4 @@ async def test_api_v1_health_returns_healthy(async_client: AsyncClient) -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "healthy"
-    assert payload["version"] == "1.0.0"
+    assert payload["version"] == "1.1.0"

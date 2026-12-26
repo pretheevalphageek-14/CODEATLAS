@@ -1,8 +1,25 @@
 """Application configuration management using Pydantic Settings."""
 
+import os
+import sys
 from functools import lru_cache
+from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def get_default_appdata_db_url() -> str:
+    """Resolve OS-appropriate AppData directory for desktop SQLite persistence."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    data_dir = base / "CODEATLAS"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    db_path = (data_dir / "codeatlas.db").as_posix()
+    return f"sqlite+aiosqlite:///{db_path}"
 
 
 class Settings(BaseSettings):
@@ -10,16 +27,16 @@ class Settings(BaseSettings):
 
     app_name: str = "CODEATLAS"
     app_env: str = "development"
-    app_version: str = "1.0.0"
+    app_version: str = "1.1.0"
     github_webhook_secret: str = ""
     debug: bool = True
 
-    backend_host: str = "0.0.0.0"
+    backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     cors_origins: str = "http://localhost:3000,http://tauri.localhost,tauri://localhost"
     frontend_url: str = "http://localhost:3000"
 
-    database_url: str = "sqlite+aiosqlite:///./codeatlas.db"
+    database_url: str = get_default_appdata_db_url()
     redis_url: str = "redis://localhost:6379/0"
     qdrant_url: str = "http://localhost:6333"
 

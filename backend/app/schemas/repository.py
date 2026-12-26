@@ -53,6 +53,8 @@ class RepositoryOut(BaseModel):
     owner: str
     name: str
     full_name: str
+    source_type: str = "github"
+    local_path: Optional[str] = None
     description: Optional[str] = None
     html_url: str
     default_branch: str
