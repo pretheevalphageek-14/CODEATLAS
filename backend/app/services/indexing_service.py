@@ -176,6 +176,28 @@ async def run_indexing_pipeline(
             repo.indexing_status = "indexed"
             await db.commit()
 
+            # Optional Phase 04 vector sync when OpenAI & Qdrant are configured/reachable
+            if settings.openai_configured:
+                from app.services.embedding_service import (
+                    embed_texts,
+                    format_chunk_for_embedding,
+                )
+                from app.services.vector_store_service import (
+                    is_qdrant_reachable,
+                    upsert_chunk_vectors,
+                )
+
+                if await is_qdrant_reachable(settings):
+                    all_chunks = (
+                        await db.execute(
+                            select(CodeChunk).where(CodeChunk.repository_id == repo.id)
+                        )
+                    ).scalars().all()
+                    if all_chunks:
+                        texts = [format_chunk_for_embedding(c) for c in all_chunks]
+                        vectors = await embed_texts(texts, settings)
+                        await upsert_chunk_vectors(list(all_chunks), vectors, settings)
+
         except asyncio.CancelledError:
             job.status = "cancelled"
             job.completed_at = datetime.now(timezone.utc)

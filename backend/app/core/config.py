@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     app_name: str = "CODEATLAS"
     app_env: str = "development"
-    app_version: str = "0.3.0"
+    app_version: str = "0.4.0"
     debug: bool = True
 
     backend_host: str = "0.0.0.0"
@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "dev-insecure-jwt-secret-change-in-production"
     token_encryption_key: str = ""
 
+    openai_api_key: str = ""
+    openai_chat_model: str = "gpt-4o-mini"
+    openai_embedding_model: str = "text-embedding-3-small"
+    openai_embedding_dim: int = 1536
+    qdrant_collection: str = "repository_code_embeddings"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -43,6 +49,11 @@ class Settings(BaseSettings):
     def github_oauth_configured(self) -> bool:
         """Return True when GitHub OAuth client ID and secret are configured."""
         return bool(self.github_client_id.strip() and self.github_client_secret.strip())
+
+    @property
+    def openai_configured(self) -> bool:
+        """Return True when an OpenAI API key is configured."""
+        return bool(self.openai_api_key.strip())
 
 
 @lru_cache
