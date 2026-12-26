@@ -18,6 +18,12 @@ vi.mock("@/lib/api", () => ({
     },
   }),
   fetchRepositories: vi.fn().mockResolvedValue([]),
+  fetchGlobalIndexingOverview: vi.fn().mockResolvedValue({
+    total_indexed_files: 0,
+    total_chunks: 0,
+    total_dependencies: 0,
+    recent_jobs: [],
+  }),
 }));
 
 describe("DashboardOverview", () => {

@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     app_name: str = "CODEATLAS"
     app_env: str = "development"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     debug: bool = True
 
     backend_host: str = "0.0.0.0"

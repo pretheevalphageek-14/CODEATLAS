@@ -105,6 +105,59 @@ export interface LanguagesResponse {
   languages: Record<string, number>;
 }
 
+export interface IndexingJobOut {
+  id: number;
+  repository_id: number;
+  branch: string;
+  status: string;
+  incremental: boolean;
+  total_files: number;
+  processed_files: number;
+  skipped_files: number;
+  chunks_created: number;
+  dependencies_extracted: number;
+  error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface CodeChunkOut {
+  id: number;
+  file_path: string;
+  language: string;
+  symbol_name: string;
+  symbol_type: string;
+  start_line: number;
+  end_line: number;
+  content: string;
+}
+
+export interface FileDependencyOut {
+  id: number;
+  source_path: string;
+  target_module: string;
+  dependency_type: string;
+  is_internal: boolean;
+  resolved_path: string | null;
+}
+
+export interface RepositoryIntelligenceSummary {
+  repository_id: number;
+  indexed_files: number;
+  total_chunks: number;
+  total_dependencies: number;
+  languages: Record<string, number>;
+  latest_job: IndexingJobOut | null;
+}
+
+export interface GlobalIndexingOverview {
+  total_indexed_files: number;
+  total_chunks: number;
+  total_dependencies: number;
+  recent_jobs: IndexingJobOut[];
+}
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
@@ -224,4 +277,52 @@ export function fetchCommits(
 
 export function fetchLanguages(repoId: number | string): Promise<LanguagesResponse> {
   return apiRequest<LanguagesResponse>(`/api/v1/repositories/${repoId}/languages`);
+}
+
+export function fetchGlobalIndexingOverview(): Promise<GlobalIndexingOverview> {
+  return apiRequest<GlobalIndexingOverview>("/api/v1/indexing/overview");
+}
+
+export function startRepositoryIndexing(
+  repoId: number | string,
+  incremental = true
+): Promise<IndexingJobOut> {
+  return apiRequest<IndexingJobOut>(`/api/v1/repositories/${repoId}/index`, {
+    method: "POST",
+    body: JSON.stringify({ incremental }),
+  });
+}
+
+export function cancelIndexingJob(
+  repoId: number | string,
+  jobId: number
+): Promise<IndexingJobOut> {
+  return apiRequest<IndexingJobOut>(
+    `/api/v1/repositories/${repoId}/indexing/jobs/${jobId}/cancel`,
+    { method: "POST" }
+  );
+}
+
+export function fetchRepositoryIntelligence(
+  repoId: number | string
+): Promise<RepositoryIntelligenceSummary> {
+  return apiRequest<RepositoryIntelligenceSummary>(
+    `/api/v1/repositories/${repoId}/intelligence`
+  );
+}
+
+export function fetchCodeChunks(
+  repoId: number | string
+): Promise<CodeChunkOut[]> {
+  return apiRequest<CodeChunkOut[]>(
+    `/api/v1/repositories/${repoId}/chunks?limit=100`
+  );
+}
+
+export function fetchFileDependencies(
+  repoId: number | string
+): Promise<FileDependencyOut[]> {
+  return apiRequest<FileDependencyOut[]>(
+    `/api/v1/repositories/${repoId}/dependencies?limit=100`
+  );
 }

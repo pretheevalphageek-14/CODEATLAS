@@ -19,7 +19,11 @@ import {
   Star,
 } from "lucide-react";
 import Link from "next/link";
-import { fetchRepositories, fetchSystemHealth } from "@/lib/api";
+import {
+  fetchGlobalIndexingOverview,
+  fetchRepositories,
+  fetchSystemHealth,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface KpiCardProps {
@@ -75,6 +79,11 @@ export function DashboardOverview() {
     queryFn: fetchRepositories,
   });
 
+  const { data: indexingOverview } = useQuery({
+    queryKey: ["indexing-overview"],
+    queryFn: fetchGlobalIndexingOverview,
+  });
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -118,8 +127,12 @@ export function DashboardOverview() {
         />
         <KpiCard
           title="Indexed Files"
-          value="0"
-          subtitle="Awaiting AST & vector indexing (Phase 03)"
+          value={String(indexingOverview?.total_indexed_files ?? 0)}
+          subtitle={
+            indexingOverview && indexingOverview.total_indexed_files > 0
+              ? `${indexingOverview.total_chunks} AST chunks · ${indexingOverview.total_dependencies} deps`
+              : "Trigger indexing from a repository page"
+          }
           icon={FileCode2}
           accent="violet"
         />
@@ -345,17 +358,42 @@ export function DashboardOverview() {
                 Indexing Activity
               </h2>
             </div>
-            <span className="text-[11px] font-mono text-zinc-500">0 jobs</span>
+            <span className="text-[11px] font-mono text-zinc-500">
+              {indexingOverview?.recent_jobs.length ?? 0} jobs
+            </span>
           </div>
-          <div className="mt-4 flex flex-col items-center justify-center py-8 text-center">
-            <Activity className="h-6 w-6 text-zinc-600 mb-2" />
-            <p className="text-xs font-medium text-zinc-300">
-              No indexing jobs in queue
-            </p>
-            <p className="mt-1 text-[11px] text-zinc-500">
-              AST parsing and vector indexing pipeline begins in Phase 03–04.
-            </p>
-          </div>
+          {!indexingOverview || indexingOverview.recent_jobs.length === 0 ? (
+            <div className="mt-4 flex flex-col items-center justify-center py-8 text-center">
+              <Activity className="h-6 w-6 text-zinc-600 mb-2" />
+              <p className="text-xs font-medium text-zinc-300">
+                No indexing jobs in queue
+              </p>
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Open a connected repository to run Tree-sitter AST indexing.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-3 divide-y divide-[#262830]">
+              {indexingOverview.recent_jobs.slice(0, 4).map((job) => (
+                <div
+                  key={job.id}
+                  className="flex items-center justify-between py-2.5 text-xs"
+                >
+                  <div>
+                    <p className="font-medium text-zinc-200">
+                      Job #{job.id} · {job.branch}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {job.processed_files}/{job.total_files} files · {job.chunks_created} chunks
+                    </p>
+                  </div>
+                  <span className="rounded border border-[#262830] bg-[#111216] px-2 py-0.5 font-mono text-[10px] uppercase text-blue-400">
+                    {job.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </motion.div>
