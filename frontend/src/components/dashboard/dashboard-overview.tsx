@@ -321,7 +321,7 @@ export function DashboardOverview() {
               {repos.slice(0, 4).map((repo) => (
                 <Link
                   key={repo.id}
-                  href={`/repositories/${repo.id}`}
+                  href={`/repositories/detail?id=${repo.id}`}
                   className="flex items-center justify-between py-2.5 hover:text-blue-400 transition-colors"
                 >
                   <div className="min-w-0">

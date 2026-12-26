@@ -26,8 +26,10 @@ import {
   User,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { StartupSplash } from "@/components/layout/startup-splash";
 import { fetchSystemHealth } from "@/lib/api";
+import { getDesktopRuntimeInfo, type DesktopRuntimeInfo } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui-store";
 
@@ -66,6 +68,12 @@ export function AppShell({
     toggleSidebar,
     setMobileMenuOpen,
   } = useUIStore();
+
+  const [desktopInfo, setDesktopInfo] = useState<DesktopRuntimeInfo | null>(null);
+
+  useEffect(() => {
+    getDesktopRuntimeInfo().then(setDesktopInfo);
+  }, []);
 
   const { data: health, isError, isLoading } = useQuery({
     queryKey: ["system-health"],
@@ -116,6 +124,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-[#09090b] text-zinc-100">
+      <StartupSplash />
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -197,7 +206,11 @@ export function AppShell({
                     : "API Offline"}
                 </p>
                 <p className="truncate text-[10px] font-mono text-zinc-500">
-                  {health ? `v${health.version} · ${health.phase}` : "localhost:8000"}
+                  {desktopInfo
+                    ? `Desktop · ${desktopInfo.platform}`
+                    : health
+                    ? `v${health.version} · ${health.phase}`
+                    : "localhost:8000"}
                 </p>
               </div>
             )}

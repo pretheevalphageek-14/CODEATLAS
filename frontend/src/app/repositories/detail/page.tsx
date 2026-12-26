@@ -12,14 +12,15 @@ import {
   GitBranch,
   GitCommit,
   GitFork,
+  Network,
   Play,
   RefreshCw,
   Square,
   Star,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   cancelIndexingJob,
@@ -34,9 +35,9 @@ import {
   startRepositoryIndexing,
 } from "@/lib/api";
 
-export default function RepositoryOverviewPage() {
-  const params = useParams<{ id: string }>();
-  const repoId = params.id;
+function RepositoryDetailContent() {
+  const searchParams = useSearchParams();
+  const repoId = searchParams.get("id") || "";
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"commits" | "chunks" | "dependencies">(
     "commits"
@@ -45,6 +46,7 @@ export default function RepositoryOverviewPage() {
   const { data: repo, isLoading, isError, error } = useQuery({
     queryKey: ["repository", repoId],
     queryFn: () => fetchRepository(repoId),
+    enabled: Boolean(repoId),
   });
 
   const { data: intelligence } = useQuery({
@@ -176,11 +178,18 @@ export default function RepositoryOverviewPage() {
                 </>
               )}
               <Link
-                href={`/repositories/${repo.id}/files`}
+                href={`/repositories/files?id=${repo.id}`}
                 className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500 transition-colors"
               >
                 <FolderTree className="h-3.5 w-3.5" />
                 Source Explorer
+              </Link>
+              <Link
+                href={`/repositories/architecture?id=${repo.id}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#262830] bg-[#16181d] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-700"
+              >
+                <Network className="h-3.5 w-3.5" />
+                Architecture
               </Link>
               <a
                 href={repo.html_url}
@@ -195,7 +204,11 @@ export default function RepositoryOverviewPage() {
           )}
         </div>
 
-        {isLoading ? (
+        {!repoId ? (
+          <div className="rounded-lg border border-[#262830] bg-[#16181d] p-6 text-xs text-zinc-400">
+            No repository ID specified.
+          </div>
+        ) : isLoading ? (
           <div className="rounded-lg border border-[#262830] bg-[#16181d] p-6 text-xs text-zinc-400">
             Loading repository details...
           </div>
@@ -205,7 +218,6 @@ export default function RepositoryOverviewPage() {
           </div>
         ) : repo ? (
           <>
-            {/* Metadata Header Card */}
             <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
@@ -251,7 +263,6 @@ export default function RepositoryOverviewPage() {
                 </div>
               </div>
 
-              {/* Indexing Progress & Code Intelligence Stats */}
               <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#262830] pt-4 sm:grid-cols-3">
                 <div className="flex items-center gap-2.5 rounded-md border border-[#262830] bg-[#111216] px-3 py-2">
                   <FileCode2 className="h-4 w-4 text-blue-400" />
@@ -311,7 +322,6 @@ export default function RepositoryOverviewPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              {/* Tabbed Panel: Commits / AST Chunks / Dependencies */}
               <div className="lg:col-span-2 rounded-lg border border-[#262830] bg-[#16181d] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262830] pb-3">
                   <div className="flex items-center gap-2">
@@ -443,7 +453,6 @@ export default function RepositoryOverviewPage() {
                 )}
               </div>
 
-              {/* Languages */}
               <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5">
                 <div className="flex items-center gap-2 border-b border-[#262830] pb-3">
                   <Code2 className="h-4 w-4 text-violet-400" />
@@ -487,5 +496,13 @@ export default function RepositoryOverviewPage() {
         ) : null}
       </div>
     </AppShell>
+  );
+}
+
+export default function RepositoryDetailPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-zinc-400">Loading...</div>}>
+      <RepositoryDetailContent />
+    </Suspense>
   );
 }

@@ -201,7 +201,7 @@ export function ArchitectureExplorer({ initialRepoId }: { initialRepoId?: number
                 </div>
                 {selectedRepoId && (
                   <Link
-                    href={`/repositories/${selectedRepoId}/files`}
+                    href={`/repositories/files?id=${selectedRepoId}`}
                     className="inline-flex w-full items-center justify-center rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
                   >
                     Open in Explorer

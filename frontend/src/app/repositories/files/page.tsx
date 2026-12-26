@@ -11,8 +11,8 @@ import {
   Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   fetchFileContent,
@@ -21,9 +21,9 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export default function RepositoryFilesPage() {
-  const params = useParams<{ id: string }>();
-  const repoId = params.id;
+function RepositoryFilesContent() {
+  const searchParams = useSearchParams();
+  const repoId = searchParams.get("id") || "";
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
   const [copied, setCopied] = useState(false);
@@ -31,6 +31,7 @@ export default function RepositoryFilesPage() {
   const { data: repo } = useQuery({
     queryKey: ["repository", repoId],
     queryFn: () => fetchRepository(repoId),
+    enabled: Boolean(repoId),
   });
 
   const { data: tree, isLoading: treeLoading } = useQuery({
@@ -67,7 +68,7 @@ export default function RepositoryFilesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              href={`/repositories/${repoId}`}
+              href={`/repositories/detail?id=${repoId}`}
               className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -88,7 +89,6 @@ export default function RepositoryFilesPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* File Tree Sidebar */}
           <div className="lg:col-span-4 rounded-lg border border-[#262830] bg-[#16181d] flex flex-col h-[72vh]">
             <div className="border-b border-[#262830] p-3">
               <div className="relative">
@@ -134,7 +134,6 @@ export default function RepositoryFilesPage() {
             </div>
           </div>
 
-          {/* Code Viewer */}
           <div className="lg:col-span-8 rounded-lg border border-[#262830] bg-[#16181d] flex flex-col h-[72vh]">
             <div className="flex items-center justify-between border-b border-[#262830] px-4 py-2.5">
               <span className="truncate font-mono text-xs text-zinc-200">
@@ -188,5 +187,13 @@ export default function RepositoryFilesPage() {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+export default function RepositoryFilesPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-zinc-400">Loading...</div>}>
+      <RepositoryFilesContent />
+    </Suspense>
   );
 }

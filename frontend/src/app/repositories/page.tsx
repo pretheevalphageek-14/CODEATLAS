@@ -162,7 +162,7 @@ export default function RepositoriesPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={`/repositories/${repo.id}`}
+                        href={`/repositories/detail?id=${repo.id}`}
                         className="text-sm font-semibold text-blue-400 hover:underline truncate"
                       >
                         {repo.full_name}
@@ -204,7 +204,7 @@ export default function RepositoriesPage() {
 
                     <div className="flex items-center gap-1.5">
                       <Link
-                        href={`/repositories/${repo.id}/files`}
+                        href={`/repositories/files?id=${repo.id}`}
                         className="rounded border border-[#262830] bg-[#16181d] px-2 py-1 text-[11px] text-zinc-200 hover:border-blue-500/40 hover:text-blue-400 transition-colors"
                       >
                         Explorer

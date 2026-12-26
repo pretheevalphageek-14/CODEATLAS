@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://tauri.localhost,tauri://localhost"
     frontend_url: str = "http://localhost:3000"
 
     database_url: str = "sqlite+aiosqlite:///./codeatlas.db"

@@ -40,3 +40,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Tauri / Rust build artifacts
+src-tauri/target/
+src-tauri/gen/
