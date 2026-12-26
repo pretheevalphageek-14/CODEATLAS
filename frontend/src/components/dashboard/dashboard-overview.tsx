@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import {
+  fetchGlobalAnalytics,
   fetchGlobalIndexingOverview,
   fetchRepositories,
   fetchSystemHealth,
@@ -84,6 +85,11 @@ export function DashboardOverview() {
     queryFn: fetchGlobalIndexingOverview,
   });
 
+  const { data: analyticsOverview } = useQuery({
+    queryKey: ["global-analytics"],
+    queryFn: fetchGlobalAnalytics,
+  });
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -138,15 +144,24 @@ export function DashboardOverview() {
         />
         <KpiCard
           title="Detected Issues"
-          value="0"
-          subtitle="Static & AI analysis inactive (Phase 07)"
+          value={String(analyticsOverview?.total_detected_issues ?? 0)}
+          subtitle={
+            analyticsOverview && analyticsOverview.total_detected_issues > 0
+              ? "Combined bug & security findings"
+              : "Run Bug or Security scans to detect issues"
+          }
           icon={Bug}
           accent="neutral"
         />
         <KpiCard
           title="Repository Health"
-          value="N/A"
-          subtitle="Calculated after first indexed repository"
+          value={
+            analyticsOverview?.average_health_score !== null &&
+            analyticsOverview?.average_health_score !== undefined
+              ? `${analyticsOverview.average_health_score}%`
+              : "N/A"
+          }
+          subtitle="Calculated from indexed files, findings & cycles"
           icon={HeartPulse}
           accent="neutral"
         />

@@ -229,3 +229,37 @@ class GitHubService:
         return await self._request(
             "GET", f"/repos/{owner}/{repo}/languages", access_token=access_token
         )
+
+    async def list_pull_requests(
+        self,
+        owner: str,
+        repo: str,
+        state: str = "open",
+        access_token: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List pull requests for a repository."""
+        return await self._request(
+            "GET",
+            f"/repos/{owner}/{repo}/pulls",
+            access_token=access_token,
+            params={"state": state, "per_page": 20},
+        )
+
+    async def get_pull_request(
+        self, owner: str, repo: str, pr_number: int, access_token: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Fetch pull request metadata."""
+        return await self._request(
+            "GET", f"/repos/{owner}/{repo}/pulls/{pr_number}", access_token=access_token
+        )
+
+    async def list_pull_request_files(
+        self, owner: str, repo: str, pr_number: int, access_token: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """Fetch changed files and patches for a pull request."""
+        return await self._request(
+            "GET",
+            f"/repos/{owner}/{repo}/pulls/{pr_number}/files",
+            access_token=access_token,
+            params={"per_page": 100},
+        )

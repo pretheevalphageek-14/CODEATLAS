@@ -139,4 +139,4 @@ async def test_hybrid_retrieval_keyword_and_dependency_expansion(
         assert hybrid_data["mode"] == "hybrid"
         assert hybrid_data["results"][0]["retrieval_source"] == "hybrid"
     finally:
-        app.dependency_overrides.clear()
+        app.dependency_overrides.pop(get_settings, None)

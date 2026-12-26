@@ -10,7 +10,8 @@ class Settings(BaseSettings):
 
     app_name: str = "CODEATLAS"
     app_env: str = "development"
-    app_version: str = "0.4.0"
+    app_version: str = "1.0.0"
+    github_webhook_secret: str = ""
     debug: bool = True
 
     backend_host: str = "0.0.0.0"

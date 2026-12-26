@@ -24,6 +24,12 @@ vi.mock("@/lib/api", () => ({
     total_dependencies: 0,
     recent_jobs: [],
   }),
+  fetchGlobalAnalytics: vi.fn().mockResolvedValue({
+    total_repositories: 0,
+    total_indexed_files: 0,
+    total_detected_issues: 0,
+    average_health_score: null,
+  }),
 }));
 
 describe("DashboardOverview", () => {

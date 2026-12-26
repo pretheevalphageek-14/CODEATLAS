@@ -1,11 +1,15 @@
 # Changelog
 
+## Phases 05–10 — Complete Platform Delivery (`1.0.0`)
+- **Phase 05 (AI Assistant):** Added `Conversation` and `Message` models, centralized `ai_service.py` with grounded `file:line` citations, `/api/v1/assistant/*` endpoints, and `/assistant` chat UI.
+- **Phase 06 (Architecture Mapper):** Added `architecture_service.py` with `direct` vs `inferred` dependency edges and DFS cycle detection, `/api/v1/repositories/{id}/architecture`, and interactive `@xyflow/react` explorer at `/architecture` and `/repositories/[id]/architecture`.
+- **Phase 07 (Bug Detection & PR Reviewer):** Added deterministic static bug scanning (`bug_detection_service.py`), GitHub PR diff & risk analysis + HMAC-SHA256 webhook verification (`review_service.py`), `/bugs`, and `/code-reviews` UIs.
+- **Phase 08 (Security & Documentation):** Added secret/OWASP scanning (`security_service.py`), Markdown documentation generator (`documentation_service.py`), `/security`, and `/documentation` UIs with live editing & `.md` export.
+- **Phase 09 (Analytics):** Added transparent repository health scoring (`analytics_service.py`), `/analytics` UI, and live Detected Issues + Health Score KPIs on `/dashboard`.
+- **Phase 10 (Production Hardening & CI/CD):** Added `SecurityHeadersMiddleware`, `.github/workflows/ci.yml`, `docker-compose.prod.yml`, and comprehensive backend/frontend test suites.
+
 ## Phase 04 — AI Infrastructure (`0.4.0`)
-- Added OpenAI embedding service (`embedding_service.py`) and Qdrant vector store service (`vector_store_service.py`) managing `repository_code_embeddings` with mandatory `repository_id` isolation.
-- Implemented hybrid retrieval (`retrieval_service.py`) combining Qdrant semantic search, keyword scoring, Reciprocal Rank Fusion (RRF), dependency-aware context expansion, and grounded context construction.
-- Integrated optional automatic vector sync into the background indexing pipeline (`indexing_service.py`).
-- Exposed `GET /api/v1/ai/status`, `POST /api/v1/repositories/{id}/embeddings/sync`, and `POST /api/v1/repositories/{id}/retrieve`.
-- Added Phase 04 unit & integration tests (`test_phase4_retrieval.py`).
+- Added OpenAI embedding service, Qdrant vector store (`repository_code_embeddings`), and hybrid RRF retrieval.
 
 ## Phase 03 — Code Intelligence (`0.3.0`)
 - Added file filtering, language detection, Tree-sitter AST parsing, semantic chunking, dependency extraction, and async indexing jobs.

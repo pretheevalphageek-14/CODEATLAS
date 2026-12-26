@@ -1,5 +1,7 @@
 """ORM models registry."""
 
+from app.models.analysis import AnalysisFinding, PullRequestReview
+from app.models.assistant import Conversation, Message
 from app.models.intelligence import (
     CodeChunk,
     FileDependency,
@@ -7,6 +9,7 @@ from app.models.intelligence import (
     RepositoryFile,
 )
 from app.models.repository import Repository, RepositoryBranch
+from app.models.security_docs import GeneratedDocument, SecurityFinding
 from app.models.user import GitHubAccount, User
 
 __all__ = [
@@ -18,4 +21,10 @@ __all__ = [
     "CodeChunk",
     "FileDependency",
     "IndexingJob",
+    "Conversation",
+    "Message",
+    "AnalysisFinding",
+    "PullRequestReview",
+    "SecurityFinding",
+    "GeneratedDocument",
 ]

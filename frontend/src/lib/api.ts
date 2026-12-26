@@ -158,6 +158,160 @@ export interface GlobalIndexingOverview {
   recent_jobs: IndexingJobOut[];
 }
 
+export interface AIStatusResponse {
+  openai_configured: boolean;
+  chat_model: string;
+  embedding_model: string;
+  embedding_dim: number;
+  qdrant_url: string;
+  qdrant_collection: string;
+  qdrant_reachable: boolean;
+}
+
+export interface SourceCitation {
+  file_path: string;
+  start_line: number;
+  end_line: number;
+  symbol_name: string;
+  retrieval_source: string;
+}
+
+export interface MessageOut {
+  id: number;
+  conversation_id: number;
+  role: string;
+  content: string;
+  citations: SourceCitation[];
+  follow_ups: string[];
+  created_at: string;
+}
+
+export interface ConversationOut {
+  id: number;
+  repository_id: number;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationDetailOut extends ConversationOut {
+  messages: MessageOut[];
+}
+
+export interface ArchitectureNode {
+  id: string;
+  label: string;
+  module: string;
+  language: string;
+  line_count: number;
+  symbol_count: number;
+}
+
+export interface ArchitectureEdge {
+  id: string;
+  source: string;
+  target: string;
+  relationship: "direct" | "inferred";
+  label: string;
+}
+
+export interface ArchitectureGraphResponse {
+  repository_id: number;
+  nodes: ArchitectureNode[];
+  edges: ArchitectureEdge[];
+  circular_dependencies: { cycle: string[] }[];
+  modules: string[];
+}
+
+export interface BugFindingOut {
+  id: number;
+  repository_id: number;
+  file_path: string;
+  line_number: number;
+  title: string;
+  description: string;
+  severity: string;
+  evidence: string;
+  suggested_correction: string;
+  verification_status: string;
+  rule_id: string;
+  created_at: string;
+}
+
+export interface PullRequestSummaryOut {
+  number: number;
+  title: string;
+  state: string;
+  author_login: string;
+  html_url: string;
+  created_at: string;
+}
+
+export interface ReviewFindingItem {
+  file_path: string;
+  severity: string;
+  category: string;
+  message: string;
+}
+
+export interface PullRequestReviewOut {
+  id: number;
+  repository_id: number;
+  pr_number: number;
+  pr_title: string;
+  author_login: string;
+  risk_level: string;
+  summary: string;
+  findings: ReviewFindingItem[];
+  changed_files_count: number;
+  created_at: string;
+}
+
+export interface SecurityFindingOut {
+  id: number;
+  repository_id: number;
+  file_path: string;
+  line_number: number;
+  category: string;
+  title: string;
+  description: string;
+  severity: string;
+  evidence: string;
+  remediation: string;
+  verification_status: string;
+  created_at: string;
+}
+
+export interface GeneratedDocumentOut {
+  id: number;
+  repository_id: number;
+  doc_type: string;
+  title: string;
+  content_markdown: string;
+  created_at: string;
+}
+
+export interface RepositoryAnalyticsOut {
+  repository_id: number;
+  health_score: number | null;
+  health_formula: string;
+  indexed_files: number;
+  total_lines: number;
+  total_chunks: number;
+  avg_lines_per_symbol: number;
+  bug_counts_by_severity: Record<string, number>;
+  security_counts_by_severity: Record<string, number>;
+  circular_dependencies_count: number;
+  language_distribution: Record<string, number>;
+}
+
+export interface GlobalAnalyticsOverview {
+  total_repositories: number;
+  total_indexed_files: number;
+  total_detected_issues: number;
+  average_health_score: number | null;
+}
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
@@ -324,5 +478,136 @@ export function fetchFileDependencies(
 ): Promise<FileDependencyOut[]> {
   return apiRequest<FileDependencyOut[]>(
     `/api/v1/repositories/${repoId}/dependencies?limit=100`
+  );
+}
+
+export function fetchAIStatus(): Promise<AIStatusResponse> {
+  return apiRequest<AIStatusResponse>("/api/v1/ai/status");
+}
+
+export function fetchConversations(repoId?: number): Promise<ConversationOut[]> {
+  const q = repoId ? `?repository_id=${repoId}` : "";
+  return apiRequest<ConversationOut[]>(`/api/v1/assistant/conversations${q}`);
+}
+
+export function createConversation(
+  repositoryId: number,
+  title: string
+): Promise<ConversationOut> {
+  return apiRequest<ConversationOut>("/api/v1/assistant/conversations", {
+    method: "POST",
+    body: JSON.stringify({ repository_id: repositoryId, title }),
+  });
+}
+
+export function fetchConversation(id: number): Promise<ConversationDetailOut> {
+  return apiRequest<ConversationDetailOut>(`/api/v1/assistant/conversations/${id}`);
+}
+
+export function askAssistant(
+  conversationId: number,
+  question: string
+): Promise<MessageOut> {
+  return apiRequest<MessageOut>(
+    `/api/v1/assistant/conversations/${conversationId}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }
+  );
+}
+
+export function fetchArchitectureGraph(
+  repoId: number | string
+): Promise<ArchitectureGraphResponse> {
+  return apiRequest<ArchitectureGraphResponse>(
+    `/api/v1/repositories/${repoId}/architecture`
+  );
+}
+
+export function scanBugs(repoId: number | string): Promise<BugFindingOut[]> {
+  return apiRequest<BugFindingOut[]>(`/api/v1/repositories/${repoId}/bugs/scan`, {
+    method: "POST",
+  });
+}
+
+export function fetchBugs(repoId: number | string): Promise<BugFindingOut[]> {
+  return apiRequest<BugFindingOut[]>(`/api/v1/repositories/${repoId}/bugs`);
+}
+
+export function fetchPullRequests(
+  repoId: number | string
+): Promise<PullRequestSummaryOut[]> {
+  return apiRequest<PullRequestSummaryOut[]>(
+    `/api/v1/repositories/${repoId}/reviews/pulls`
+  );
+}
+
+export function analyzePullRequest(
+  repoId: number | string,
+  prNumber: number
+): Promise<PullRequestReviewOut> {
+  return apiRequest<PullRequestReviewOut>(
+    `/api/v1/repositories/${repoId}/reviews/analyze`,
+    {
+      method: "POST",
+      body: JSON.stringify({ pr_number: prNumber }),
+    }
+  );
+}
+
+export function fetchStoredReviews(
+  repoId: number | string
+): Promise<PullRequestReviewOut[]> {
+  return apiRequest<PullRequestReviewOut[]>(`/api/v1/repositories/${repoId}/reviews`);
+}
+
+export function scanSecurity(
+  repoId: number | string
+): Promise<SecurityFindingOut[]> {
+  return apiRequest<SecurityFindingOut[]>(
+    `/api/v1/repositories/${repoId}/security/scan`,
+    { method: "POST" }
+  );
+}
+
+export function fetchSecurityFindings(
+  repoId: number | string
+): Promise<SecurityFindingOut[]> {
+  return apiRequest<SecurityFindingOut[]>(
+    `/api/v1/repositories/${repoId}/security`
+  );
+}
+
+export function generateDocumentation(
+  repoId: number | string,
+  docType: string
+): Promise<GeneratedDocumentOut> {
+  return apiRequest<GeneratedDocumentOut>(
+    `/api/v1/repositories/${repoId}/documentation/generate`,
+    {
+      method: "POST",
+      body: JSON.stringify({ doc_type: docType }),
+    }
+  );
+}
+
+export function fetchDocumentation(
+  repoId: number | string
+): Promise<GeneratedDocumentOut[]> {
+  return apiRequest<GeneratedDocumentOut[]>(
+    `/api/v1/repositories/${repoId}/documentation`
+  );
+}
+
+export function fetchGlobalAnalytics(): Promise<GlobalAnalyticsOverview> {
+  return apiRequest<GlobalAnalyticsOverview>("/api/v1/analytics/overview");
+}
+
+export function fetchRepositoryAnalytics(
+  repoId: number | string
+): Promise<RepositoryAnalyticsOut> {
+  return apiRequest<RepositoryAnalyticsOut>(
+    `/api/v1/repositories/${repoId}/analytics`
   );
 }
