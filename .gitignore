@@ -44,3 +44,7 @@ Thumbs.db
 # Tauri / Rust build artifacts
 src-tauri/target/
 src-tauri/gen/
+src-tauri/binaries/*.exe
+backend/dist/
+backend/build/
+backend/*.spec

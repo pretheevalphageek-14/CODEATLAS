@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
-import { Michroma, Urbanist } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-const michroma = Michroma({
+const michroma = localFont({
+  src: "./fonts/Michroma-Regular.ttf",
   weight: "400",
   variable: "--font-michroma",
-  subsets: ["latin"],
 });
 
-const urbanist = Urbanist({
+const urbanist = localFont({
+  src: "./fonts/Urbanist-Variable.ttf",
+  weight: "100 900",
   variable: "--font-urbanist",
-  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {

@@ -8,6 +8,12 @@ use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager, RunEvent};
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 #[derive(Serialize)]
 pub struct DesktopRuntimeInfo {
     pub app_name: &'static str,
@@ -36,7 +42,7 @@ fn is_backend_healthy(port: u16) -> bool {
     let addr = format!("127.0.0.1:{}", port);
     if let Ok(mut stream) = TcpStream::connect_timeout(
         &addr.parse().expect("valid socket addr"),
-        Duration::from_millis(350),
+        Duration::from_millis(250),
     ) {
         let _ = stream.write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
         let mut buf = [0u8; 64];
@@ -48,7 +54,8 @@ fn is_backend_healthy(port: u16) -> bool {
     false
 }
 
-fn resolve_backend_paths() -> Option<(PathBuf, PathBuf)> {
+#[cfg(debug_assertions)]
+fn resolve_dev_backend_paths() -> Option<(PathBuf, PathBuf)> {
     let cwd = std::env::current_dir().ok()?;
     let candidates = [cwd.join("backend"), cwd.join("..").join("backend")];
     for backend_dir in candidates {
@@ -68,13 +75,52 @@ fn resolve_backend_paths() -> Option<(PathBuf, PathBuf)> {
     None
 }
 
+#[cfg(not(debug_assertions))]
+fn resolve_release_sidecar() -> Option<PathBuf> {
+    let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let bin_name = if cfg!(windows) {
+        "codeatlas-backend.exe"
+    } else {
+        "codeatlas-backend"
+    };
+    let direct = exe_dir.join(bin_name);
+    if direct.exists() {
+        return Some(direct);
+    }
+    let target_name = if cfg!(windows) {
+        "codeatlas-backend-x86_64-pc-windows-msvc.exe"
+    } else {
+        "codeatlas-backend"
+    };
+    let dev_bundled = exe_dir.join("binaries").join(target_name);
+    if dev_bundled.exists() {
+        return Some(dev_bundled);
+    }
+    None
+}
+
 fn spawn_local_backend(port: u16) -> Option<Child> {
     if is_backend_healthy(port) {
         return None;
     }
-    let (backend_dir, python_bin) = resolve_backend_paths()?;
-    let child = Command::new(python_bin)
-        .args([
+
+    #[cfg(not(debug_assertions))]
+    {
+        let sidecar = resolve_release_sidecar()?;
+        let mut cmd = Command::new(sidecar);
+        cmd.args(["--port", &port.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        return cmd.spawn().ok();
+    }
+
+    #[cfg(debug_assertions)]
+    {
+        let (backend_dir, python_bin) = resolve_dev_backend_paths()?;
+        let mut cmd = Command::new(python_bin);
+        cmd.args([
             "-m",
             "uvicorn",
             "app.main:app",
@@ -85,17 +131,27 @@ fn spawn_local_backend(port: u16) -> Option<Child> {
         ])
         .current_dir(backend_dir)
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-
-    for _ in 0..20 {
-        if is_backend_healthy(port) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(250));
+        .stderr(Stdio::null());
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.spawn().ok()
     }
-    Some(child)
+}
+
+fn terminate_backend_tree(child: &mut Child) {
+    #[cfg(windows)]
+    {
+        let pid = child.id().to_string();
+        let mut kill_cmd = Command::new("taskkill");
+        kill_cmd
+            .args(["/F", "/T", "/PID", &pid])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = kill_cmd.status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 #[tauri::command]
@@ -119,6 +175,7 @@ fn get_backend_url(state: tauri::State<'_, BackendState>) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let port = find_available_port();
+    // Spawn asynchronously without blocking window creation; StartupSplash polls /health
     let child = spawn_local_backend(port);
 
     let app = tauri::Builder::default()
@@ -189,8 +246,7 @@ pub fn run() {
             let state = app_handle.state::<BackendState>();
             if let Ok(mut guard) = state.child.lock() {
                 if let Some(mut proc) = guard.take() {
-                    let _ = proc.kill();
-                    let _ = proc.wait();
+                    terminate_backend_tree(&mut proc);
                 }
             }
         }

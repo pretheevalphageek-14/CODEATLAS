@@ -28,6 +28,9 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
+    "externalBin": [
+      "binaries/codeatlas-backend"
+    ],
     "publisher": "CODEATLAS",
     "category": "DeveloperTool",
     "shortDescription": "AI-Powered Codebase Intelligence Platform",
