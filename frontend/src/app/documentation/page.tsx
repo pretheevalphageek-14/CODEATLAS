@@ -71,7 +71,7 @@ export default function DocumentationPage() {
   };
 
   return (
-    <AppShell breadcrumb="Documentation">
+    <AppShell breadcrumb="Documentation" denseOverlay>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

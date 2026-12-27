@@ -50,7 +50,7 @@ export default function CodeReviewsPage() {
   });
 
   return (
-    <AppShell breadcrumb="Code Reviews">
+    <AppShell breadcrumb="Code Reviews" denseOverlay>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

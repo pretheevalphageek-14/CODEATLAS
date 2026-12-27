@@ -25,7 +25,7 @@ export function StartupSplash() {
           sessionStorage.setItem("codeatlas_booted", "1");
         }
         setDismissed(true);
-      }, 280);
+      }, 240);
       return () => clearTimeout(timer);
     }
   }, [isSuccess, isError]);
@@ -36,20 +36,20 @@ export function StartupSplash() {
     <div
       role="status"
       aria-label="Initializing CODEATLAS"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#09090b] text-zinc-100"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--atlas-bg-base)] text-[var(--atlas-text-primary)]"
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/15 text-blue-400">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--atlas-glass-border-strong)] bg-[var(--atlas-ice-soft)] text-[var(--atlas-ice)]">
         <Compass className="h-6 w-6" />
       </div>
-      <h1 className="mt-4 text-base font-semibold tracking-tight text-zinc-100">
+      <h1 className="font-display mt-4 text-base tracking-[0.22em] text-[var(--atlas-text-primary)]">
         CODEATLAS
       </h1>
-      <p className="mt-1 text-xs text-zinc-500">
-        Navigate. Understand. Debug. Build.
+      <p className="mt-1 text-xs text-[var(--atlas-text-muted)]">
+        Spatial Telemetry Command Center
       </p>
-      <div className="mt-5 flex items-center gap-2 text-[11px] font-mono text-zinc-400">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-400" />
-        <span>{isLoading ? "Initializing workspace & local engine..." : "Ready"}</span>
+      <div className="mt-5 flex items-center gap-2 text-[11px] text-[var(--atlas-ice)]">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <span>{isLoading ? "Initializing local telemetry..." : "Ready"}</span>
       </div>
     </div>
   );

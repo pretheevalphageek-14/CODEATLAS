@@ -43,7 +43,7 @@ export default function SecurityPage() {
   });
 
   return (
-    <AppShell breadcrumb="Security Intelligence">
+    <AppShell breadcrumb="Security Intelligence" denseOverlay>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

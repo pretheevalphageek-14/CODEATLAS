@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Michroma, Urbanist } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const michroma = Michroma({
+  weight: "400",
+  variable: "--font-michroma",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const urbanist = Urbanist({
+  variable: "--font-urbanist",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "CODEATLAS — AI-Powered Codebase Intelligence",
+  title: "CODEATLAS — Spatial Telemetry Command Center",
   description: "Navigate. Understand. Debug. Build.",
 };
 
@@ -26,7 +27,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} bg-[#09090b] text-zinc-100 antialiased`}
+        className={`${michroma.variable} ${urbanist.variable} atlas-body antialiased`}
       >
         <Providers>{children}</Providers>
       </body>

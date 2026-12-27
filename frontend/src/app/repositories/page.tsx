@@ -100,7 +100,7 @@ export default function RepositoriesPage() {
   };
 
   return (
-    <AppShell breadcrumb="Repositories">
+    <AppShell breadcrumb="Repositories" denseOverlay>
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>

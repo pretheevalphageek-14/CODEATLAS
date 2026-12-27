@@ -18,7 +18,7 @@ export default function SettingsPage() {
   });
 
   return (
-    <AppShell breadcrumb="Settings">
+    <AppShell breadcrumb="Settings" denseOverlay>
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex items-center gap-2.5">
           <SettingsIcon className="h-5 w-5 text-blue-400" />

@@ -42,7 +42,7 @@ export default function BugsPage() {
   );
 
   return (
-    <AppShell breadcrumb="Bug Detection">
+    <AppShell breadcrumb="Bug Detection" denseOverlay>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

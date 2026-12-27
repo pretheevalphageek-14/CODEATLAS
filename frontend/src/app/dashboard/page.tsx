@@ -3,7 +3,7 @@ import { DashboardOverview } from "@/components/dashboard/dashboard-overview";
 
 export default function DashboardPage() {
   return (
-    <AppShell breadcrumb="Overview">
+    <AppShell breadcrumb="Command Center" showDomeControls lockViewport>
       <DashboardOverview />
     </AppShell>
   );

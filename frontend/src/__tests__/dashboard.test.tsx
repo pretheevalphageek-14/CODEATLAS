@@ -7,10 +7,10 @@ vi.mock("@/lib/api", () => ({
   fetchSystemHealth: vi.fn().mockResolvedValue({
     status: "healthy",
     service: "CODEATLAS API",
-    version: "0.2.0",
+    version: "1.1.0",
     environment: "development",
     phase: "01-foundation",
-    timestamp: "2026-12-25T10:00:00Z",
+    timestamp: "2026-12-27T10:00:00Z",
     dependencies: {
       postgresql: { status: "configured", detail: "Database URL configured" },
       redis: { status: "configured", detail: "Redis URL configured" },
@@ -18,22 +18,44 @@ vi.mock("@/lib/api", () => ({
     },
   }),
   fetchRepositories: vi.fn().mockResolvedValue([]),
-  fetchGlobalIndexingOverview: vi.fn().mockResolvedValue({
-    total_indexed_files: 0,
+  fetchRepositoryIntelligence: vi.fn().mockResolvedValue({
+    repository_id: 1,
+    indexed_files: 0,
     total_chunks: 0,
     total_dependencies: 0,
-    recent_jobs: [],
+    languages: {},
+    latest_job: null,
   }),
-  fetchGlobalAnalytics: vi.fn().mockResolvedValue({
-    total_repositories: 0,
-    total_indexed_files: 0,
-    total_detected_issues: 0,
-    average_health_score: null,
+  fetchRepositoryAnalytics: vi.fn().mockResolvedValue({
+    repository_id: 1,
+    health_score: null,
+    health_formula: "",
+    indexed_files: 0,
+    total_lines: 0,
+    total_chunks: 0,
+    avg_lines_per_symbol: 0,
+    bug_counts_by_severity: {},
+    security_counts_by_severity: {},
+    circular_dependencies_count: 0,
+    language_distribution: {},
   }),
+  fetchArchitectureGraph: vi.fn().mockResolvedValue({
+    repository_id: 1,
+    nodes: [],
+    edges: [],
+    circular_dependencies: [],
+    modules: [],
+  }),
+  fetchBugs: vi.fn().mockResolvedValue([]),
+  fetchSecurityFindings: vi.fn().mockResolvedValue([]),
+  fetchStoredReviews: vi.fn().mockResolvedValue([]),
+  fetchCommits: vi.fn().mockResolvedValue([]),
+  fetchLanguages: vi.fn().mockResolvedValue({ repository_id: 1, languages: {} }),
+  startRepositoryIndexing: vi.fn(),
 }));
 
 describe("DashboardOverview", () => {
-  it("renders honest empty states and live backend health", async () => {
+  it("renders spatial telemetry panels and honest empty states when no repository is connected", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -44,13 +66,12 @@ describe("DashboardOverview", () => {
       </QueryClientProvider>
     );
 
-    expect(
-      screen.getByText("Developer Intelligence Overview")
-    ).toBeInTheDocument();
-    expect(screen.getByText("Connected Repositories")).toBeInTheDocument();
-    expect(screen.getByText("No repositories connected")).toBeInTheDocument();
-
-    expect(await screen.findByText("CODEATLAS API")).toBeInTheDocument();
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument();
+    expect(screen.getByText("Repository Health")).toBeInTheDocument();
+    expect(screen.getByText("N/A")).toBeInTheDocument();
+    expect(screen.getByText("Indexed Files")).toBeInTheDocument();
+    expect(screen.getByText("AST Chunks")).toBeInTheDocument();
+    expect(screen.getByText("Dependencies")).toBeInTheDocument();
+    expect(screen.getByText("No repository connected")).toBeInTheDocument();
+    expect(screen.getByText("Open folder / Connect GitHub")).toBeInTheDocument();
   });
 });

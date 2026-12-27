@@ -6,29 +6,29 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   BarChart3,
-  Bell,
   Bot,
-  Bug,
-  ChevronDown,
-  ChevronRight,
   Compass,
+  Eye,
+  EyeOff,
   FileText,
   FolderGit2,
-  GitPullRequest,
+  GitBranch,
   LayoutDashboard,
-  Menu,
+  Maximize2,
+  Minimize2,
   Network,
-  PanelLeftClose,
-  PanelLeftOpen,
+  RotateCcw,
   Search,
   Settings,
-  ShieldAlert,
-  User,
-  X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartupSplash } from "@/components/layout/startup-splash";
-import { fetchSystemHealth } from "@/lib/api";
+import {
+  fetchRepositories,
+  fetchSystemHealth,
+} from "@/lib/api";
 import {
   getDesktopRuntimeInfo,
   isTauriRuntime,
@@ -37,49 +37,75 @@ import {
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui-store";
 
-interface NavItem {
+interface DockItem {
   label: string;
   href: string;
   icon: typeof LayoutDashboard;
-  phase?: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const DOCK_ITEMS: DockItem[] = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Repositories", href: "/repositories", icon: FolderGit2, phase: "P2" },
-  { label: "AI Assistant", href: "/assistant", icon: Bot, phase: "P5" },
-  { label: "Architecture", href: "/architecture", icon: Network, phase: "P6" },
-  { label: "Code Reviews", href: "/code-reviews", icon: GitPullRequest, phase: "P7" },
-  { label: "Bug Detection", href: "/bugs", icon: Bug, phase: "P7" },
-  { label: "Security", href: "/security", icon: ShieldAlert, phase: "P8" },
-  { label: "Documentation", href: "/documentation", icon: FileText, phase: "P8" },
-  { label: "Analytics", href: "/analytics", icon: BarChart3, phase: "P9" },
+  { label: "Repositories", href: "/repositories", icon: FolderGit2 },
+  { label: "Architecture", href: "/architecture", icon: Network },
+  { label: "Assistant", href: "/assistant", icon: Bot },
+  { label: "Docs", href: "/documentation", icon: FileText },
+  { label: "Analytics", href: "/analytics", icon: BarChart3 },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function AppShell({
   children,
-  breadcrumb = "Overview",
+  breadcrumb = "Telemetry",
+  denseOverlay = false,
+  showDomeControls = false,
+  lockViewport = false,
 }: {
   children: ReactNode;
   breadcrumb?: string;
+  denseOverlay?: boolean;
+  showDomeControls?: boolean;
+  lockViewport?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const {
-    sidebarCollapsed,
-    mobileMenuOpen,
-    activeWorkspace,
-    toggleSidebar,
-    setMobileMenuOpen,
-  } = useUIStore();
-
+  const [searchText, setSearchText] = useState("");
   const [desktopInfo, setDesktopInfo] = useState<DesktopRuntimeInfo | null>(null);
+
+  const {
+    selectedRepoId,
+    setSelectedRepoId,
+    showEdges,
+    domeFullscreen,
+    zoomInDome,
+    zoomOutDome,
+    resetDome,
+    toggleEdges,
+    toggleDomeFullscreen,
+  } = useUIStore();
 
   useEffect(() => {
     getDesktopRuntimeInfo().then(setDesktopInfo);
   }, []);
+
+  const { data: health, isError: healthError, isLoading: healthLoading } = useQuery({
+    queryKey: ["system-health"],
+    queryFn: fetchSystemHealth,
+    refetchInterval: 30_000,
+  });
+
+  const { data: repos = [] } = useQuery({
+    queryKey: ["repositories"],
+    queryFn: fetchRepositories,
+  });
+
+  useEffect(() => {
+    if (repos.length > 0 && (selectedRepoId === null || !repos.some((r) => r.id === selectedRepoId))) {
+      setSelectedRepoId(repos[0].id);
+    }
+  }, [repos, selectedRepoId, setSelectedRepoId]);
+
+  const activeRepo = repos.find((r) => r.id === selectedRepoId) ?? repos[0] ?? null;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -124,283 +150,270 @@ export function AppShell({
     };
   }, [router]);
 
-  const { data: health, isError, isLoading } = useQuery({
-    queryKey: ["system-health"],
-    queryFn: fetchSystemHealth,
-    refetchInterval: 30_000,
-  });
-
-  const renderNavLinks = (collapsed: boolean) => (
-    <nav className="flex-1 space-y-1 px-2 py-3" aria-label="Primary Navigation">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isActive =
-          pathname === item.href ||
-          (item.href !== "/dashboard" && pathname.startsWith(item.href));
-
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setMobileMenuOpen(false)}
-            title={collapsed ? item.label : undefined}
-            className={cn(
-              "group flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
-              isActive
-                ? "bg-[#3b82f6]/12 text-blue-400 border border-blue-500/25"
-                : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-100 border border-transparent"
-            )}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Icon
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  isActive ? "text-blue-400" : "text-zinc-400 group-hover:text-zinc-200"
-                )}
-              />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </div>
-            {!collapsed && item.phase && (
-              <span className="rounded bg-zinc-800/80 px-1.5 py-0.5 text-[10px] font-mono text-zinc-500">
-                {item.phase}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </nav>
-  );
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchText.trim().toLowerCase();
+    if (!q) return;
+    const match = repos.find((r) => r.full_name.toLowerCase().includes(q));
+    if (match) {
+      setSelectedRepoId(match.id);
+      setSearchText("");
+      return;
+    }
+    if (q.includes("bug")) router.push("/bugs");
+    else if (q.includes("sec")) router.push("/security");
+    else if (q.includes("rev") || q.includes("pr")) router.push("/code-reviews");
+    else if (q.includes("arch")) router.push("/architecture");
+    else if (q.includes("doc")) router.push("/documentation");
+    else if (q.includes("ana")) router.push("/analytics");
+    else if (q.includes("set")) router.push("/settings");
+    else if (q.includes("ai") || q.includes("ask")) router.push("/assistant");
+  };
 
   return (
-    <div className="flex min-h-screen bg-[#09090b] text-zinc-100">
+    <div
+      className={cn(
+        "relative flex flex-col text-[var(--atlas-text-primary)]",
+        lockViewport ? "h-screen overflow-hidden" : "min-h-screen"
+      )}
+    >
       <StartupSplash />
-      {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          "hidden md:flex flex-col border-r border-[#262830] bg-[#0f1014] transition-all duration-200 shrink-0",
-          sidebarCollapsed ? "w-16" : "w-60"
-        )}
+
+      {/* Fixed Full-Screen Background Wave + Overlay */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--atlas-bg-base)]"
       >
-        {/* Brand Header */}
-        <div className="flex h-14 items-center justify-between border-b border-[#262830] px-3">
-          <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-500/15 border border-blue-500/30 text-blue-400">
-              <Compass className="h-4 w-4" />
-            </div>
-            {!sidebarCollapsed && (
-              <div className="flex flex-col leading-none">
-                <span className="text-sm font-semibold tracking-tight text-zinc-100">
-                  CODEATLAS
-                </span>
-                <span className="text-[10px] text-zinc-500 mt-0.5">
-                  Code Intelligence
-                </span>
-              </div>
-            )}
-          </Link>
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200 transition-colors"
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/backgrounds/atlas-bg.png"
+          alt=""
+          className="h-full w-full object-cover"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background: denseOverlay
+              ? "var(--atlas-overlay-dense)"
+              : "var(--atlas-overlay)",
+          }}
+        />
+      </div>
+
+      {/* Top Telemetry Bar */}
+      <header className="relative z-20 mx-3 mt-2.5 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 atlas-glass">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href="/"
+            className="flex items-center gap-2 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)] rounded-md"
           >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </button>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--atlas-glass-border-strong)] bg-[var(--atlas-ice-soft)] text-[var(--atlas-ice)]">
+              <Compass className="h-4 w-4" />
+            </span>
+            <span className="font-display text-xs tracking-[0.18em] text-[var(--atlas-text-primary)]">
+              CODEATLAS
+            </span>
+          </Link>
+
+          <span className="hidden md:inline text-[11px] uppercase tracking-widest text-[var(--atlas-text-muted)]">
+            / {breadcrumb}
+          </span>
         </div>
 
-        {/* Workspace Selector */}
-        {!sidebarCollapsed && (
-          <div className="border-b border-[#262830] p-3">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between rounded-md border border-[#262830] bg-[#16181d] px-2.5 py-1.5 text-left text-xs text-zinc-300 hover:border-zinc-700 transition-colors"
+        {/* Repository Switcher + Branch + Indexing + API + Search */}
+        <div className="flex items-center gap-2 min-w-0">
+          {/* Repo Switcher */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-[var(--atlas-glass-border)] bg-[var(--atlas-glass-elevated)] px-2.5 py-1 text-xs">
+            <FolderGit2 className="h-3.5 w-3.5 text-[var(--atlas-ice)] shrink-0" />
+            <select
+              aria-label="Repository switcher"
+              value={activeRepo?.id ?? ""}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedRepoId(val ? Number(val) : null);
+              }}
+              className="max-w-[165px] truncate bg-transparent text-xs text-[var(--atlas-text-primary)] focus:outline-none"
             >
-              <span className="truncate font-medium">{activeWorkspace}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
-            </button>
+              {repos.length === 0 ? (
+                <option value="" className="bg-[var(--atlas-bg-base)]">
+                  No repository
+                </option>
+              ) : (
+                repos.map((r) => (
+                  <option
+                    key={r.id}
+                    value={r.id}
+                    className="bg-[var(--atlas-bg-base)]"
+                  >
+                    {r.full_name}
+                  </option>
+                ))
+              )}
+            </select>
           </div>
-        )}
 
-        {renderNavLinks(sidebarCollapsed)}
+          {/* Branch Pill */}
+          {activeRepo && (
+            <div className="hidden lg:flex items-center gap-1.5 rounded-lg border border-[var(--atlas-glass-border)] bg-[var(--atlas-glass-elevated)] px-2.5 py-1 text-[11px] text-[var(--atlas-text-secondary)]">
+              <GitBranch className="h-3 w-3 text-[var(--atlas-copper)]" />
+              <span className="max-w-[96px] truncate">{activeRepo.selected_branch}</span>
+            </div>
+          )}
 
-        {/* Sidebar Footer */}
-        <div className="border-t border-[#262830] p-3">
+          {/* Indexing State Pill */}
+          {activeRepo && (
+            <div className="hidden xl:flex items-center gap-1.5 rounded-lg border border-[var(--atlas-glass-border)] bg-[var(--atlas-glass-elevated)] px-2.5 py-1 text-[11px] uppercase tracking-wider text-[var(--atlas-ice)]">
+              <span>{activeRepo.indexing_status}</span>
+            </div>
+          )}
+
+          {/* API Status Pill */}
           <div
-            className={cn(
-              "flex items-center gap-2 rounded-md border border-[#262830] bg-[#16181d] px-2.5 py-2",
-              sidebarCollapsed && "justify-center px-0"
-            )}
+            className="flex items-center gap-1.5 rounded-lg border border-[var(--atlas-glass-border)] bg-[var(--atlas-glass-elevated)] px-2.5 py-1 text-[11px]"
+            title={desktopInfo ? `Desktop (${desktopInfo.platform})` : "Web mode"}
           >
             <Activity
               className={cn(
-                "h-3.5 w-3.5 shrink-0",
+                "h-3 w-3",
                 health?.status === "healthy"
-                  ? "text-emerald-400"
-                  : isError
-                  ? "text-rose-400"
-                  : "text-amber-400"
+                  ? "text-[var(--atlas-success)]"
+                  : healthError
+                  ? "text-[var(--atlas-risk)]"
+                  : "text-[var(--atlas-copper)]"
               )}
             />
-            {!sidebarCollapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-medium text-zinc-300">
-                  {isLoading
-                    ? "Checking API..."
-                    : health?.status === "healthy"
-                    ? "API Connected"
-                    : "API Offline"}
-                </p>
-                <p className="truncate text-[10px] font-mono text-zinc-500">
-                  {desktopInfo
-                    ? `Desktop · ${desktopInfo.platform}`
-                    : health
-                    ? `v${health.version} · ${health.phase}`
-                    : "localhost:8000"}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-black/70"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 flex w-64 flex-col border-r border-[#262830] bg-[#0f1014]">
-            <div className="flex h-14 items-center justify-between border-b border-[#262830] px-4">
-              <span className="text-sm font-semibold tracking-tight text-zinc-100">
-                CODEATLAS
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation"
-                className="rounded p-1 text-zinc-400 hover:text-zinc-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {renderNavLinks(false)}
-          </aside>
-        </div>
-      )}
-
-      {/* Main Content Column */}
-      <div className="flex flex-1 flex-col min-w-0 bg-[#111216]">
-        {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[#262830] bg-[#0f1014]/90 px-4 backdrop-blur-sm lg:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation"
-              className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 md:hidden"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-1.5 text-xs text-zinc-400 truncate">
-              <span className="text-zinc-500">CODEATLAS</span>
-              <ChevronRight className="h-3.5 w-3.5 text-zinc-600" />
-              <span className="font-medium text-zinc-200 truncate">{breadcrumb}</span>
-            </div>
+            <span className="hidden sm:inline text-[var(--atlas-text-secondary)]">
+              {healthLoading
+                ? "Checking"
+                : health?.status === "healthy"
+                ? "API Nominal"
+                : "API Offline"}
+            </span>
           </div>
 
-          {/* Search + Context + Controls */}
-          <div className="flex items-center gap-2.5">
-            {/* Global Search */}
-            <div className="relative hidden sm:block">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                readOnly
-                placeholder="Search symbols, files, repos... (⌘K)"
-                className="h-8 w-56 lg:w-72 rounded-md border border-[#262830] bg-[#16181d] pl-8 pr-3 text-xs text-zinc-300 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
-              />
-            </div>
+          {/* Search (Ctrl+K) */}
+          <form onSubmit={handleSearchSubmit} className="relative hidden sm:block">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--atlas-text-muted)]" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Jump or filter... (Ctrl+K)"
+              aria-label="Global search"
+              className="h-7 w-40 lg:w-48 rounded-lg border border-[var(--atlas-glass-border)] bg-[var(--atlas-glass-elevated)] pl-8 pr-2.5 text-xs text-[var(--atlas-text-primary)] placeholder:text-[var(--atlas-text-muted)] focus:border-[var(--atlas-ice)] focus:outline-none"
+            />
+          </form>
+        </div>
+      </header>
 
-            {/* Repository Context Selector */}
-            <div className="hidden lg:flex items-center gap-2 rounded-md border border-[#262830] bg-[#16181d] px-2.5 py-1.5 text-xs text-zinc-400">
-              <FolderGit2 className="h-3.5 w-3.5 text-zinc-500" />
-              <span>No repository selected</span>
-              <ChevronDown className="h-3 w-3 text-zinc-600" />
-            </div>
+      {/* Main Content */}
+      <main
+        className={cn(
+          "relative z-10 flex-1 px-3 py-3",
+          lockViewport ? "min-h-0 overflow-hidden" : "pb-20"
+        )}
+      >
+        {children}
+      </main>
 
-            {/* Live Backend Status Pill */}
-            <div
+      {/* Bottom Dock */}
+      <nav
+        aria-label="Primary Dock"
+        className={cn(
+          "z-30 mx-auto mb-2.5 flex max-w-[96vw] flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 atlas-pill",
+          lockViewport ? "relative shrink-0" : "fixed bottom-2 left-1/2 -translate-x-1/2"
+        )}
+      >
+        {DOCK_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
               className={cn(
-                "flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium",
-                health?.status === "healthy"
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                  : isError
-                  ? "border-rose-500/25 bg-rose-500/10 text-rose-400"
-                  : "border-zinc-700 bg-zinc-800/50 text-zinc-400"
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)]",
+                isActive
+                  ? "bg-[var(--atlas-ice-soft)] text-[var(--atlas-ice)] border border-[var(--atlas-ice)]/40"
+                  : "text-[var(--atlas-text-muted)] hover:text-[var(--atlas-text-primary)] border border-transparent"
               )}
             >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  health?.status === "healthy"
-                    ? "bg-emerald-400"
-                    : isError
-                    ? "bg-rose-400"
-                    : "bg-amber-400"
-                )}
-              />
-              <span className="hidden sm:inline">
-                {isLoading
-                  ? "Checking..."
-                  : health?.status === "healthy"
-                  ? "Backend Healthy"
-                  : "Backend Offline"}
-              </span>
-            </div>
+              <Icon className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{item.label}</span>
+            </Link>
+          );
+        })}
 
+        {showDomeControls && (
+          <>
+            <span
+              aria-hidden="true"
+              className="mx-1 h-4 w-px bg-[var(--atlas-glass-border-strong)]"
+            />
             <button
               type="button"
-              aria-label="Notifications"
-              className="rounded-md border border-[#262830] bg-[#16181d] p-1.5 text-zinc-400 hover:text-zinc-100 transition-colors"
+              onClick={zoomInDome}
+              aria-label="Zoom in dome"
+              title="Zoom in"
+              className="rounded-full p-1.5 text-[var(--atlas-text-muted)] hover:text-[var(--atlas-ice)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)]"
             >
-              <Bell className="h-4 w-4" />
+              <ZoomIn className="h-3.5 w-3.5" />
             </button>
-
             <button
               type="button"
-              aria-label="User profile"
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-[#262830] bg-[#16181d] text-zinc-400 hover:text-zinc-100 transition-colors"
+              onClick={zoomOutDome}
+              aria-label="Zoom out dome"
+              title="Zoom out"
+              className="rounded-full p-1.5 text-[var(--atlas-text-muted)] hover:text-[var(--atlas-ice)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)]"
             >
-              <User className="h-4 w-4" />
+              <ZoomOut className="h-3.5 w-3.5" />
             </button>
-          </div>
-        </header>
-
-        {/* Page Body */}
-        <main className="flex-1 p-4 lg:p-6">{children}</main>
-
-        {/* Desktop Status Bar */}
-        <footer className="flex h-7 items-center justify-between border-t border-[#262830] bg-[#0f1014] px-4 text-[10px] font-mono text-zinc-500">
-          <div className="flex items-center gap-3">
-            <span>{desktopInfo ? `CODEATLAS Desktop (${desktopInfo.platform})` : "CODEATLAS Web"}</span>
-            <span>·</span>
-            <span>{activeWorkspace}</span>
-          </div>
-          <div className="hidden sm:flex items-center gap-3">
-            <span>Ctrl+K Search</span>
-            <span>·</span>
-            <span>Ctrl+1..8 Navigate</span>
-          </div>
-        </footer>
-      </div>
+            <button
+              type="button"
+              onClick={resetDome}
+              aria-label="Reset dome view"
+              title="Reset view"
+              className="rounded-full p-1.5 text-[var(--atlas-text-muted)] hover:text-[var(--atlas-ice)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleEdges}
+              aria-label={showEdges ? "Hide import edges" : "Show import edges"}
+              title={showEdges ? "Hide import edges" : "Show import edges"}
+              className={cn(
+                "rounded-full p-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)]",
+                showEdges
+                  ? "text-[var(--atlas-ice)]"
+                  : "text-[var(--atlas-text-muted)]"
+              )}
+            >
+              {showEdges ? (
+                <Eye className="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={toggleDomeFullscreen}
+              aria-label={domeFullscreen ? "Exit dome fullscreen" : "Fullscreen dome"}
+              title={domeFullscreen ? "Exit fullscreen" : "Fullscreen dome"}
+              className="rounded-full p-1.5 text-[var(--atlas-text-muted)] hover:text-[var(--atlas-copper)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atlas-ice)]"
+            >
+              {domeFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </>
+        )}
+      </nav>
     </div>
   );
 }

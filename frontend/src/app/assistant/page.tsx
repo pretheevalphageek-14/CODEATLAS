@@ -112,7 +112,7 @@ export default function AssistantPage() {
   };
 
   return (
-    <AppShell breadcrumb="AI Assistant">
+    <AppShell breadcrumb="AI Assistant" denseOverlay>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
