@@ -24,7 +24,8 @@ import { cn } from "@/lib/utils";
 function RepositoryFilesContent() {
   const searchParams = useSearchParams();
   const repoId = searchParams.get("id") || "";
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const initialPath = searchParams.get("path");
+  const [selectedPath, setSelectedPath] = useState<string | null>(initialPath);
   const [filterQuery, setFilterQuery] = useState("");
   const [copied, setCopied] = useState(false);
 

@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+export type ArtMode = "dome" | "galaxy" | "city" | "rings";
+
 interface UIState {
   sidebarCollapsed: boolean;
   mobileMenuOpen: boolean;
   activeWorkspace: string;
   selectedRepoId: number | null;
+  artMode: ArtMode;
   domeZoom: number;
   showEdges: boolean;
   domeFullscreen: boolean;
@@ -16,6 +19,8 @@ interface UIState {
   setMobileMenuOpen: (open: boolean) => void;
   setActiveWorkspace: (workspace: string) => void;
   setSelectedRepoId: (id: number | null) => void;
+  setArtMode: (mode: ArtMode) => void;
+  cycleArtMode: () => void;
   zoomInDome: () => void;
   zoomOutDome: () => void;
   resetDome: () => void;
@@ -25,6 +30,8 @@ interface UIState {
   setRightDrawerOpen: (open: boolean) => void;
 }
 
+const ART_MODES: ArtMode[] = ["dome", "galaxy", "city", "rings"];
+
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
@@ -32,6 +39,7 @@ export const useUIStore = create<UIState>()(
       mobileMenuOpen: false,
       activeWorkspace: "Personal Workspace",
       selectedRepoId: null,
+      artMode: "dome",
       domeZoom: 1,
       showEdges: true,
       domeFullscreen: false,
@@ -43,6 +51,12 @@ export const useUIStore = create<UIState>()(
       setMobileMenuOpen: (open) => set({ mobileMenuOpen: open }),
       setActiveWorkspace: (workspace) => set({ activeWorkspace: workspace }),
       setSelectedRepoId: (id) => set({ selectedRepoId: id }),
+      setArtMode: (artMode) => set({ artMode }),
+      cycleArtMode: () =>
+        set((state) => {
+          const idx = ART_MODES.indexOf(state.artMode);
+          return { artMode: ART_MODES[(idx + 1) % ART_MODES.length] };
+        }),
       zoomInDome: () =>
         set((state) => ({ domeZoom: Math.min(2.2, +(state.domeZoom + 0.2).toFixed(2)) })),
       zoomOutDome: () =>
@@ -66,6 +80,7 @@ export const useUIStore = create<UIState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         activeWorkspace: state.activeWorkspace,
         selectedRepoId: state.selectedRepoId,
+        artMode: state.artMode,
         showEdges: state.showEdges,
       }),
     }

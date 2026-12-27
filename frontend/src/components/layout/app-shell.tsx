@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   BarChart3,
@@ -71,6 +72,22 @@ export function AppShell({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchText, setSearchText] = useState("");
   const [desktopInfo, setDesktopInfo] = useState<DesktopRuntimeInfo | null>(null);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (prefersReducedMotion) return;
+    const handleMove = (e: MouseEvent) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 14;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 14;
+      setParallax({
+        x: Math.max(-8, Math.min(8, nx)),
+        y: Math.max(-8, Math.min(8, ny)),
+      });
+    };
+    window.addEventListener("mousemove", handleMove, { passive: true });
+    return () => window.removeEventListener("mousemove", handleMove);
+  }, [prefersReducedMotion]);
 
   const {
     selectedRepoId,
@@ -188,7 +205,14 @@ export function AppShell({
         <img
           src="/backgrounds/atlas-bg.png"
           alt=""
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover transition-transform duration-300 ease-out"
+          style={
+            prefersReducedMotion
+              ? undefined
+              : {
+                  transform: `translate3d(${-parallax.x * 0.6}px, ${-parallax.y * 0.6}px, 0) scale(1.03)`,
+                }
+          }
         />
         <div
           className="absolute inset-0"
@@ -307,14 +331,37 @@ export function AppShell({
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content with 450ms Page Crossfade */}
       <main
         className={cn(
           "relative z-10 flex-1 px-3 py-3",
           lockViewport ? "min-h-0 overflow-hidden" : "pb-20"
         )}
       >
-        {children}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={pathname}
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.99, filter: "blur(6px)" }
+            }
+            animate={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, scale: 1, filter: "blur(0px)" }
+            }
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 1.01, filter: "blur(6px)" }
+            }
+            transition={{ duration: prefersReducedMotion ? 0.15 : 0.45, ease: "easeOut" }}
+            className="h-full w-full"
+          >
+            {children}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Bottom Dock */}

@@ -88,6 +88,35 @@ export async function saveMarkdownFile(
   return true;
 }
 
+export async function savePngFile(
+  defaultFileName: string,
+  dataUrl: string
+): Promise<boolean> {
+  const res = await fetch(dataUrl);
+  const buf = new Uint8Array(await res.arrayBuffer());
+
+  if (isTauriRuntime()) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    const targetPath = await save({
+      defaultPath: defaultFileName,
+      filters: [{ name: "PNG Image", extensions: ["png"] }],
+    });
+    if (!targetPath) return false;
+    await writeFile(targetPath, buf);
+    return true;
+  }
+
+  const blob = new Blob([buf], { type: "image/png" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = defaultFileName;
+  a.click();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
 export async function sendDesktopNotification(
   title: string,
   body: string

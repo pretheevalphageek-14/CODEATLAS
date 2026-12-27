@@ -1,6 +1,7 @@
 """Architecture graph construction and circular dependency detection."""
 
 from collections import defaultdict
+import posixpath
 from pathlib import PurePosixPath
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -22,33 +23,44 @@ def _resolve_internal_target(
     """Attempt to resolve an import module string to an indexed repository file path."""
     if not target_module:
         return None
-    normalized = target_module.replace(".", "/").lstrip("@/")
-    # Direct relative or alias match
-    candidates = [
-        f"{normalized}.py",
-        f"{normalized}/__init__.py",
-        f"{normalized}.ts",
-        f"{normalized}.tsx",
-        f"{normalized}.js",
-        f"{normalized}/index.ts",
-        f"{normalized}/index.tsx",
-    ]
-    if target_module.startswith("."):
-        parent = str(PurePosixPath(source_path).parent)
-        rel = target_module.lstrip("./")
+
+    parent = posixpath.dirname(source_path)
+    is_relative = target_module.startswith(".")
+
+    if target_module in (".", "..") or target_module.startswith(("./", "../")):
+        # JavaScript / TypeScript relative path
+        bases = [posixpath.normpath(posixpath.join(parent, target_module))]
+    elif is_relative:
+        # Python relative import: one dot is the current package, each extra dot goes up
+        rest = target_module.lstrip(".")
+        for _ in range(len(target_module) - len(rest) - 1):
+            parent = posixpath.dirname(parent)
+        bases = [posixpath.join(parent, rest.replace(".", "/"))]
+    else:
+        # Alias (@/x) or absolute module; keep dotted file names such as "user.service"
+        name = target_module.removeprefix("@/")
+        bases = [name, name.replace(".", "/")]
+
+    candidates: List[str] = []
+    for base in bases:
+        base = "" if base == "." else base.rstrip("/")
+        prefix = f"{base}/" if base else ""
+        if base:
+            candidates.append(base)
+            candidates.extend(f"{base}{ext}" for ext in (".py", ".ts", ".tsx", ".js", ".jsx"))
         candidates.extend(
-            [
-                f"{parent}/{rel}.py",
-                f"{parent}/{rel}.ts",
-                f"{parent}/{rel}.tsx",
-                f"{parent}/{rel}.js",
-            ]
+            f"{prefix}{index}"
+            for index in ("__init__.py", "index.ts", "index.tsx", "index.js", "index.jsx")
         )
 
-    for path in known_paths:
-        for cand in candidates:
-            if path.endswith(cand) or path == cand:
-                return path
+    for cand in candidates:
+        if cand in known_paths:
+            return cand
+        if not is_relative:
+            # Match whole path segments only, so "api" never matches "myapi"
+            for path in sorted(known_paths):
+                if path.endswith(f"/{cand}"):
+                    return path
     return None
 
 
