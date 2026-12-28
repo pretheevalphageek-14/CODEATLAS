@@ -29,10 +29,12 @@ import {
   fetchCommits,
   fetchFileDependencies,
   fetchLanguages,
+  fetchManifestPreview,
   fetchRepository,
   fetchRepositoryIntelligence,
   selectBranch,
   startRepositoryIndexing,
+  updateRepositoryExclusions,
 } from "@/lib/api";
 
 function RepositoryDetailContent() {
@@ -42,6 +44,7 @@ function RepositoryDetailContent() {
   const [activeTab, setActiveTab] = useState<"commits" | "chunks" | "dependencies">(
     "commits"
   );
+  const [exclusionsInput, setExclusionsInput] = useState<string | null>(null);
 
   const { data: repo, isLoading, isError, error } = useQuery({
     queryKey: ["repository", repoId],
@@ -114,6 +117,20 @@ function RepositoryDetailContent() {
       await queryClient.invalidateQueries({
         queryKey: ["repository-intelligence", repoId],
       });
+    },
+  });
+
+  const { data: manifestPreview } = useQuery({
+    queryKey: ["manifest-preview", repoId, repo?.selected_branch],
+    queryFn: () => fetchManifestPreview(repoId, repo?.selected_branch),
+    enabled: Boolean(repo),
+  });
+
+  const exclusionsMutation = useMutation({
+    mutationFn: (dirs: string[]) => updateRepositoryExclusions(repoId, dirs),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["repository", repoId] });
+      await queryClient.invalidateQueries({ queryKey: ["manifest-preview", repoId] });
     },
   });
 
@@ -319,6 +336,43 @@ function RepositoryDetailContent() {
                   )}
                 </div>
               )}
+
+              {/* Ingestion Manifest & Exclusions */}
+              <div className="mt-3 flex flex-col gap-2 rounded-md border border-[#262830] bg-[#111216] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-[11px] text-zinc-400">
+                  {manifestPreview ? (
+                    <span>
+                      Ingestion Manifest: <strong className="text-zinc-200">{manifestPreview.total_indexable}</strong> indexable ({manifestPreview.added} new, {manifestPreview.modified} modified, {manifestPreview.unchanged} unchanged)
+                    </span>
+                  ) : (
+                    <span>Checking ingestion manifest...</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={exclusionsInput ?? repo.excluded_dirs ?? ""}
+                    onChange={(e) => setExclusionsInput(e.target.value)}
+                    placeholder="Excluded dirs (e.g. docs,tests)"
+                    className="h-7 w-48 rounded border border-[#262830] bg-[#16181d] px-2 text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={exclusionsMutation.isPending}
+                    onClick={() =>
+                      exclusionsMutation.mutate(
+                        (exclusionsInput ?? repo.excluded_dirs ?? "")
+                          .split(",")
+                          .map((x) => x.trim())
+                          .filter(Boolean)
+                      )
+                    }
+                    className="h-7 rounded border border-[#262830] bg-[#16181d] px-2.5 text-[11px] text-zinc-200 hover:border-blue-500/40"
+                  >
+                    Save Exclusions
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

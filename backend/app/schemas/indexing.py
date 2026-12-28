@@ -73,3 +73,15 @@ class GlobalIndexingOverview(BaseModel):
     total_chunks: int
     total_dependencies: int
     recent_jobs: List[IndexingJobOut]
+
+
+class ManifestPreviewOut(BaseModel):
+    """Preview of incremental ingestion changes against currently indexed files."""
+
+    repository_id: int
+    branch: str
+    total_indexable: int
+    added: int
+    modified: int
+    unchanged: int
+    removed: int

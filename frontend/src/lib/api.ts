@@ -36,6 +36,7 @@ export interface RepositoryOut {
   full_name: string;
   source_type?: string;
   local_path?: string | null;
+  excluded_dirs?: string;
   description: string | null;
   html_url: string;
   default_branch: string;
@@ -624,6 +625,36 @@ export function openLocalProject(
   });
 }
 
+export interface ManifestPreviewOut {
+  repository_id: number;
+  branch: string;
+  total_indexable: number;
+  added: number;
+  modified: number;
+  unchanged: number;
+  removed: number;
+}
+
 export function fetchRecentProjects(): Promise<RepositoryOut[]> {
   return apiRequest<RepositoryOut[]>("/api/v1/local-projects/recent");
+}
+
+export function updateRepositoryExclusions(
+  repoId: number | string,
+  excludedDirs: string[]
+): Promise<RepositoryOut> {
+  return apiRequest<RepositoryOut>(`/api/v1/repositories/${repoId}/exclusions`, {
+    method: "PATCH",
+    body: JSON.stringify({ excluded_dirs: excludedDirs }),
+  });
+}
+
+export function fetchManifestPreview(
+  repoId: number | string,
+  branch?: string
+): Promise<ManifestPreviewOut> {
+  const q = branch ? `?branch=${encodeURIComponent(branch)}` : "";
+  return apiRequest<ManifestPreviewOut>(
+    `/api/v1/repositories/${repoId}/ingestion/preview${q}`
+  );
 }

@@ -38,6 +38,12 @@ class BranchSelectRequest(BaseModel):
     branch: str = Field(..., min_length=1)
 
 
+class ExclusionsUpdateRequest(BaseModel):
+    """Request to update excluded directory names for repository ingestion."""
+
+    excluded_dirs: List[str] = Field(default_factory=list)
+
+
 class BranchOut(BaseModel):
     """Branch metadata."""
 
@@ -55,6 +61,7 @@ class RepositoryOut(BaseModel):
     full_name: str
     source_type: str = "github"
     local_path: Optional[str] = None
+    excluded_dirs: str = ""
     description: Optional[str] = None
     html_url: str
     default_branch: str

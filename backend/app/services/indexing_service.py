@@ -1,4 +1,4 @@
-"""Asynchronous repository indexing pipeline with incremental updates and cancellation."""
+"""Asynchronous repository indexing pipeline using unified RepositoryIngestionSession."""
 
 import asyncio
 from datetime import datetime, timezone
@@ -17,14 +17,10 @@ from app.models.intelligence import (
 )
 from app.models.repository import Repository
 from app.services.code_intelligence.ast_parser import parse_source_code
-from app.services.code_intelligence.file_filter import detect_language, should_index_file
-from app.services.github_service import GitHubService
-from app.services.local_project_service import (
-    list_local_tree,
-    read_local_file,
-    validate_local_directory,
+from app.services.ingestion_service import (
+    compute_manifest_diff,
+    open_ingestion_session,
 )
-from app.services.repository_service import get_user_github_token
 
 # Track active background indexing tasks for cancellation
 _ACTIVE_TASKS: Dict[int, asyncio.Task[None]] = {}
@@ -36,7 +32,7 @@ async def run_indexing_pipeline(
     user_id: Optional[int],
     settings: Settings,
 ) -> None:
-    """Execute the Phase 03 indexing pipeline inside a dedicated async DB session."""
+    """Execute repository ingestion, AST parsing, chunking, and optional vector sync."""
     async with AsyncSessionLocal() as db:
         job = (
             await db.execute(select(IndexingJob).where(IndexingJob.id == job_id))
@@ -54,32 +50,16 @@ async def run_indexing_pipeline(
             repo.indexing_status = "indexing"
             await db.commit()
 
-            is_local = repo.source_type == "local" and bool(repo.local_path)
-            local_root = (
-                validate_local_directory(repo.local_path) if is_local and repo.local_path else None
+            ingestion = await open_ingestion_session(
+                db=db,
+                repo=repo,
+                branch=job.branch,
+                user_id=user_id,
+                settings=settings,
             )
+            entries = await ingestion.fetch_manifest()
 
-            if is_local and local_root is not None:
-                exclusions = [x for x in (repo.excluded_dirs or "").split(",") if x]
-                tree_entries = list_local_tree(local_root, extra_exclusions=exclusions)
-                token = None
-                github = None
-            else:
-                token = await get_user_github_token(db, user_id, settings)
-                github = GitHubService(settings)
-                tree_data = await github.get_repository_tree(
-                    repo.owner, repo.name, job.branch, access_token=token
-                )
-                tree_entries = tree_data.get("tree", [])
-
-            blobs = [
-                item
-                for item in tree_entries
-                if item.get("type") == "blob"
-                and should_index_file(item.get("path", ""), item.get("size"))
-            ]
-
-            job.total_files = len(blobs)
+            job.total_files = len(entries)
             await db.commit()
 
             existing_files = {
@@ -95,16 +75,15 @@ async def run_indexing_pipeline(
                 .all()
             }
 
-            current_paths = {b["path"] for b in blobs}
-            # Remove deleted files if doing incremental sync
-            for old_path, old_rf in list(existing_files.items()):
-                if old_path not in current_paths:
+            diff = compute_manifest_diff(existing_files, entries)
+
+            for old_path in diff.removed_paths:
+                old_rf = existing_files.pop(old_path, None)
+                if old_rf is not None:
                     await db.delete(old_rf)
-                    existing_files.pop(old_path, None)
             await db.commit()
 
-            for item in blobs:
-                # Check cancellation before each file
+            for entry in entries:
                 await db.refresh(job)
                 if job.status == "cancelled":
                     repo.indexing_status = "cancelled"
@@ -112,43 +91,38 @@ async def run_indexing_pipeline(
                     await db.commit()
                     return
 
-                path = item["path"]
-                blob_sha = item.get("sha", "")
-                language = detect_language(path) or "Unknown"
-
-                existing_rf = existing_files.get(path)
-                if job.incremental and existing_rf and existing_rf.blob_sha == blob_sha:
+                existing_rf = existing_files.get(entry.path)
+                if (
+                    job.incremental
+                    and existing_rf is not None
+                    and existing_rf.blob_sha == entry.blob_sha
+                ):
                     job.skipped_files += 1
                     job.processed_files += 1
                     await db.commit()
                     continue
 
-                if is_local and local_root is not None:
-                    file_payload = read_local_file(local_root, path)
-                else:
-                    assert github is not None
-                    file_payload = await github.get_file_content(
-                        repo.owner, repo.name, path=path, ref=job.branch, access_token=token
-                    )
-                content = file_payload["content"]
-                parsed = parse_source_code(path, language, content)
+                file_payload = await ingestion.read_file(entry.path)
+                content = str(file_payload["content"])
+                size_bytes = int(file_payload["size"])  # type: ignore[arg-type]
+                parsed = parse_source_code(entry.path, entry.language, content)
 
                 if existing_rf is None:
                     rf = RepositoryFile(
                         repository_id=repo.id,
-                        file_path=path,
-                        language=language,
-                        blob_sha=blob_sha,
-                        size_bytes=file_payload["size"],
+                        file_path=entry.path,
+                        language=entry.language,
+                        blob_sha=entry.blob_sha,
+                        size_bytes=size_bytes,
                         line_count=parsed.line_count,
                     )
                     db.add(rf)
                     await db.flush()
                 else:
                     rf = existing_rf
-                    rf.language = language
-                    rf.blob_sha = blob_sha
-                    rf.size_bytes = file_payload["size"]
+                    rf.language = entry.language
+                    rf.blob_sha = entry.blob_sha
+                    rf.size_bytes = size_bytes
                     rf.line_count = parsed.line_count
                     rf.indexed_at = datetime.now(timezone.utc)
                     await db.execute(
@@ -165,8 +139,8 @@ async def run_indexing_pipeline(
                         CodeChunk(
                             repository_id=repo.id,
                             file_id=rf.id,
-                            file_path=path,
-                            language=language,
+                            file_path=entry.path,
+                            language=entry.language,
                             symbol_name=chunk.symbol_name,
                             symbol_type=chunk.symbol_type,
                             start_line=chunk.start_line,
@@ -180,7 +154,7 @@ async def run_indexing_pipeline(
                         FileDependency(
                             repository_id=repo.id,
                             source_file_id=rf.id,
-                            source_path=path,
+                            source_path=entry.path,
                             target_module=dep.target_module,
                             dependency_type=dep.dependency_type,
                             is_internal=dep.is_internal,
@@ -197,7 +171,6 @@ async def run_indexing_pipeline(
             repo.indexing_status = "indexed"
             await db.commit()
 
-            # Optional Phase 04 vector sync when OpenAI & Qdrant are configured/reachable
             if settings.openai_configured:
                 from app.services.embedding_service import (
                     embed_texts,

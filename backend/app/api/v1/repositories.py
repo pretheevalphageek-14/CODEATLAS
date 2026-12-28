@@ -15,6 +15,7 @@ from app.schemas.repository import (
     BranchOut,
     BranchSelectRequest,
     CommitOut,
+    ExclusionsUpdateRequest,
     FileContentResponse,
     FileTreeNode,
     FileTreeResponse,
@@ -159,6 +160,22 @@ async def select_repository_branch(
     """Switch the active branch for a connected repository."""
     repo = await get_accessible_repository(db, repo_id, user_id)
     repo.selected_branch = payload.branch.strip()
+    await db.commit()
+    await db.refresh(repo)
+    return RepositoryOut.model_validate(repo, from_attributes=True)
+
+
+@router.patch("/{repo_id}/exclusions", response_model=RepositoryOut)
+async def update_repository_exclusions(
+    repo_id: int,
+    payload: ExclusionsUpdateRequest,
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> RepositoryOut:
+    """Update excluded directory names used during repository ingestion."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    cleaned = [d.strip() for d in payload.excluded_dirs if d.strip()]
+    repo.excluded_dirs = ",".join(dict.fromkeys(cleaned))
     await db.commit()
     await db.refresh(repo)
     return RepositoryOut.model_validate(repo, from_attributes=True)

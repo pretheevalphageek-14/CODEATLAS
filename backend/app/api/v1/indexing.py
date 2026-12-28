@@ -21,10 +21,15 @@ from app.schemas.indexing import (
     FileDependencyOut,
     GlobalIndexingOverview,
     IndexingJobOut,
+    ManifestPreviewOut,
     RepositoryIntelligenceSummary,
     StartIndexingRequest,
 )
 from app.services.indexing_service import cancel_indexing_job, enqueue_indexing_job
+from app.services.ingestion_service import (
+    compute_manifest_diff,
+    open_ingestion_session,
+)
 from app.services.repository_service import (
     get_accessible_repository,
     list_accessible_repositories,
@@ -112,6 +117,46 @@ async def start_repository_indexing(
         settings=settings,
     )
     return IndexingJobOut.model_validate(job, from_attributes=True)
+
+
+@router.get(
+    "/repositories/{repo_id}/ingestion/preview",
+    response_model=ManifestPreviewOut,
+)
+async def preview_repository_ingestion(
+    repo_id: int,
+    branch: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> ManifestPreviewOut:
+    """Preview added, modified, unchanged, and removed files before indexing."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    target_branch = branch or repo.selected_branch
+    session = await open_ingestion_session(
+        db=db, repo=repo, branch=target_branch, user_id=user_id, settings=settings
+    )
+    entries = await session.fetch_manifest()
+    existing_files = {
+        rf.file_path: rf
+        for rf in (
+            await db.execute(
+                select(RepositoryFile).where(RepositoryFile.repository_id == repo.id)
+            )
+        )
+        .scalars()
+        .all()
+    }
+    diff = compute_manifest_diff(existing_files, entries)
+    return ManifestPreviewOut(
+        repository_id=repo.id,
+        branch=target_branch,
+        total_indexable=len(entries),
+        added=len(diff.added),
+        modified=len(diff.modified),
+        unchanged=len(diff.unchanged),
+        removed=len(diff.removed_paths),
+    )
 
 
 @router.get("/repositories/{repo_id}/indexing/jobs", response_model=List[IndexingJobOut])
