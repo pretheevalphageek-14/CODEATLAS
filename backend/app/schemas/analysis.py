@@ -61,3 +61,21 @@ class PullRequestReviewOut(BaseModel):
     findings: List[ReviewFindingItem] = []
     changed_files_count: int
     created_at: datetime
+
+
+class LocalDiffReviewRequest(BaseModel):
+    """Analyze a unified diff or patch locally with KG blast-radius awareness."""
+
+    title: str = "Local Diff Review"
+    diff_text: str
+
+
+class BugDebugContextOut(BaseModel):
+    """Knowledge Graph debugging context for a file with bug findings."""
+
+    repository_id: int
+    file_path: str
+    findings: List[BugFindingOut] = []
+    imported_by: List[str] = []
+    imports_or_calls: List[str] = []
+    debug_steps: List[str] = []

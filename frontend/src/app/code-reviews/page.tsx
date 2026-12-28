@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { RepoSelector } from "@/components/shared/repo-selector";
 import {
+  analyzeLocalDiff,
   analyzePullRequest,
   fetchPullRequests,
   fetchRepositories,
@@ -15,6 +16,8 @@ import {
 export default function CodeReviewsPage() {
   const queryClient = useQueryClient();
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
+  const [diffTitle, setDiffTitle] = useState("Local Diff Review");
+  const [diffText, setDiffText] = useState("");
 
   const { data: repos = [] } = useQuery({
     queryKey: ["repositories"],
@@ -43,6 +46,17 @@ export default function CodeReviewsPage() {
     mutationFn: (prNumber: number) =>
       analyzePullRequest(selectedRepoId as number, prNumber),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["stored-reviews", selectedRepoId],
+      });
+    },
+  });
+
+  const localDiffMutation = useMutation({
+    mutationFn: () =>
+      analyzeLocalDiff(selectedRepoId as number, diffTitle, diffText),
+    onSuccess: async () => {
+      setDiffText("");
       await queryClient.invalidateQueries({
         queryKey: ["stored-reviews", selectedRepoId],
       });
@@ -151,6 +165,43 @@ export default function CodeReviewsPage() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Local Diff Review with KG Blast Radius */}
+        <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-medium text-zinc-100">
+                Local Unified Diff Analyzer
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Paste a git diff to check security patterns, quality, and Knowledge Graph blast radius.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={selectedRepoId === null || !diffText.trim() || localDiffMutation.isPending}
+              onClick={() => localDiffMutation.mutate()}
+              className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {localDiffMutation.isPending ? "Analyzing..." : "Analyze Local Diff"}
+            </button>
+          </div>
+          <input
+            type="text"
+            value={diffTitle}
+            onChange={(e) => setDiffTitle(e.target.value)}
+            placeholder="Review title"
+            className="h-8 w-full rounded border border-[#262830] bg-[#111216] px-2.5 text-xs text-zinc-200 focus:border-blue-500/50 focus:outline-none"
+          />
+          <textarea
+            rows={4}
+            value={diffText}
+            onChange={(e) => setDiffText(e.target.value)}
+            placeholder="+++ b/app/auth.py&#10;+def verify(tok): ..."
+            className="w-full rounded border border-[#262830] bg-[#111216] p-2.5 font-mono text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
+          />
         </div>
       </div>
     </AppShell>

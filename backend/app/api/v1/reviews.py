@@ -12,6 +12,7 @@ from app.core.security import get_optional_user_id
 from app.database.session import get_db
 from app.models.analysis import PullRequestReview
 from app.schemas.analysis import (
+    LocalDiffReviewRequest,
     PullRequestReviewOut,
     PullRequestReviewRequest,
     PullRequestSummaryOut,
@@ -23,6 +24,7 @@ from app.services.repository_service import (
     get_user_github_token,
 )
 from app.services.review_service import (
+    analyze_local_diff,
     analyze_pull_request,
     verify_github_webhook_signature,
 )
@@ -99,6 +101,27 @@ async def run_pull_request_review(
         pr_number=payload.pr_number,
         user_id=user_id,
         settings=settings,
+    )
+    return _serialize_review(review)
+
+
+@router.post(
+    "/repositories/{repo_id}/reviews/analyze-diff",
+    response_model=PullRequestReviewOut,
+)
+async def run_local_diff_review(
+    repo_id: int,
+    payload: LocalDiffReviewRequest,
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> PullRequestReviewOut:
+    """Analyze a local unified diff with Knowledge Graph blast-radius awareness."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    review = await analyze_local_diff(
+        db=db,
+        repo=repo,
+        title=payload.title,
+        diff_text=payload.diff_text,
     )
     return _serialize_review(review)
 

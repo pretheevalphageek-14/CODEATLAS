@@ -5,12 +5,13 @@ import { Bug, Play, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { RepoSelector } from "@/components/shared/repo-selector";
-import { fetchBugs, fetchRepositories, scanBugs } from "@/lib/api";
+import { fetchBugDebugContext, fetchBugs, fetchRepositories, scanBugs } from "@/lib/api";
 
 export default function BugsPage() {
   const queryClient = useQueryClient();
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [debugFilePath, setDebugFilePath] = useState<string | null>(null);
 
   const { data: repos = [] } = useQuery({
     queryKey: ["repositories"],
@@ -27,6 +28,12 @@ export default function BugsPage() {
     queryKey: ["bugs", selectedRepoId],
     queryFn: () => fetchBugs(selectedRepoId as number),
     enabled: selectedRepoId !== null,
+  });
+
+  const { data: debugContext } = useQuery({
+    queryKey: ["bug-debug-context", selectedRepoId, debugFilePath],
+    queryFn: () => fetchBugDebugContext(selectedRepoId as number, debugFilePath!),
+    enabled: selectedRepoId !== null && debugFilePath !== null,
   });
 
   const scanMutation = useMutation({
@@ -119,6 +126,13 @@ export default function BugsPage() {
                       <span className="rounded border border-[#262830] bg-[#111216] px-2 py-0.5 font-mono text-[10px] uppercase text-amber-400">
                         {b.severity}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => setDebugFilePath(b.file_path)}
+                        className="rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] text-blue-300 hover:bg-blue-500/20"
+                      >
+                        KG Debug Context
+                      </button>
                     </div>
                   </div>
                   <p className="font-mono text-[11px] text-blue-400">
@@ -135,6 +149,42 @@ export default function BugsPage() {
             </div>
           )}
         </div>
+
+        {debugContext && (
+          <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-medium text-zinc-100">
+                KG Debug Context: <span className="font-mono text-blue-400">{debugContext.file_path}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDebugFilePath(null)}
+                className="text-xs text-zinc-400 hover:text-zinc-200"
+              >
+                Close
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+              <div className="rounded border border-[#262830] bg-[#111216] p-3">
+                <p className="text-[11px] uppercase text-zinc-400 mb-1.5">Imported By (Callers)</p>
+                <p className="font-mono text-[11px] text-zinc-200">
+                  {debugContext.imported_by.length ? debugContext.imported_by.join(", ") : "None"}
+                </p>
+              </div>
+              <div className="rounded border border-[#262830] bg-[#111216] p-3">
+                <p className="text-[11px] uppercase text-zinc-400 mb-1.5">Imports / Calls</p>
+                <p className="font-mono text-[11px] text-zinc-200">
+                  {debugContext.imports_or_calls.length ? debugContext.imports_or_calls.join(", ") : "None"}
+                </p>
+              </div>
+            </div>
+            <ul className="list-disc pl-5 text-xs text-zinc-300 space-y-1">
+              {debugContext.debug_steps.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </AppShell>
   );

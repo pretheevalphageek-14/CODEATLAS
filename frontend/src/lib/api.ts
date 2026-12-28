@@ -1010,3 +1010,37 @@ export function fetchAgentRuns(
     `/api/v1/repositories/${repoId}/agents/runs`
   );
 }
+
+export interface BugDebugContextOut {
+  repository_id: number;
+  file_path: string;
+  findings: BugFindingOut[];
+  imported_by: string[];
+  imports_or_calls: string[];
+  debug_steps: string[];
+}
+
+export function analyzeLocalDiff(
+  repoId: number | string,
+  title: string,
+  diffText: string
+): Promise<PullRequestReviewOut> {
+  return apiRequest<PullRequestReviewOut>(
+    `/api/v1/repositories/${repoId}/reviews/analyze-diff`,
+    {
+      method: "POST",
+      body: JSON.stringify({ title, diff_text: diffText }),
+    }
+  );
+}
+
+export function fetchBugDebugContext(
+  repoId: number | string,
+  filePath: string
+): Promise<BugDebugContextOut> {
+  return apiRequest<BugDebugContextOut>(
+    `/api/v1/repositories/${repoId}/bugs/debug-context?file_path=${encodeURIComponent(
+      filePath
+    )}`
+  );
+}
