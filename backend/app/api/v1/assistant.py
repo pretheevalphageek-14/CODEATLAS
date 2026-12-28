@@ -19,6 +19,7 @@ from app.schemas.assistant import (
     MessageOut,
     SourceCitation,
 )
+from app.services.ai_context_service import build_kg_and_studio_context
 from app.services.ai_service import generate_grounded_answer
 from app.services.repository_service import (
     get_accessible_repository,
@@ -151,13 +152,26 @@ async def ask_assistant(
     ).scalars().all()
     history = [{"role": m.role, "content": m.content} for m in prev_msgs]
 
+    effective_query = (
+        f"{payload.question} {payload.focus_file}"
+        if payload.focus_file
+        else payload.question
+    )
+
     retrieval = await retrieve_repository_context(
         db=db,
         repository_id=repo.id,
-        query=payload.question,
+        query=effective_query,
         top_k=8,
         include_dependencies=True,
         settings=settings,
+    )
+
+    kg_context, _ = await build_kg_and_studio_context(
+        db=db,
+        repository_id=repo.id,
+        retrieved_chunks=retrieval.results,
+        focus_file=payload.focus_file,
     )
 
     answer, citations, follow_ups = await generate_grounded_answer(
@@ -167,6 +181,8 @@ async def ask_assistant(
         retrieved_chunks=retrieval.results,
         history=history,
         settings=settings,
+        kg_context=kg_context,
+        reasoning_mode=payload.reasoning_mode,
     )
 
     user_msg = Message(

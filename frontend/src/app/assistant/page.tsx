@@ -19,6 +19,7 @@ import {
   fetchConversation,
   fetchConversations,
   fetchRepositories,
+  type AssistantReasoningMode,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,9 @@ export default function AssistantPage() {
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
   const [question, setQuestion] = useState("");
+  const [reasoningMode, setReasoningMode] =
+    useState<AssistantReasoningMode>("standard");
+  const [focusFile, setFocusFile] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const { data: aiStatus } = useQuery({
@@ -88,7 +92,10 @@ export default function AssistantPage() {
         convId = created.id;
         setActiveConvId(created.id);
       }
-      return askAssistant(convId as number, text);
+      return askAssistant(convId as number, text, {
+        focusFile,
+        reasoningMode,
+      });
     },
     onSuccess: async () => {
       setQuestion("");
@@ -272,32 +279,55 @@ export default function AssistantPage() {
 
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2 border-t border-[#262830] p-3"
+              className="space-y-2 border-t border-[#262830] p-3"
             >
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                disabled={selectedRepoId === null || askMutation.isPending}
-                placeholder={
-                  selectedRepoId === null
-                    ? "Connect a repository first..."
-                    : "Ask about functions, auth flows, or dependencies..."
-                }
-                className="h-9 flex-1 rounded-md border border-[#262830] bg-[#111216] px-3 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={
-                  selectedRepoId === null ||
-                  !question.trim() ||
-                  askMutation.isPending
-                }
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                {askMutation.isPending ? "Thinking..." : "Ask"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Reasoning mode"
+                  value={reasoningMode}
+                  onChange={(e) =>
+                    setReasoningMode(e.target.value as AssistantReasoningMode)
+                  }
+                  className="h-8 rounded-md border border-[#262830] bg-[#111216] px-2.5 text-[11px] text-zinc-200 focus:border-blue-500/50 focus:outline-none"
+                >
+                  <option value="standard">Mode: Standard RAG + KG</option>
+                  <option value="architecture">Mode: Architecture</option>
+                  <option value="debugging">Mode: Debugging</option>
+                </select>
+                <input
+                  type="text"
+                  value={focusFile}
+                  onChange={(e) => setFocusFile(e.target.value)}
+                  placeholder="Optional focus file (e.g. app/api/auth.py)"
+                  className="h-8 flex-1 min-w-[200px] rounded-md border border-[#262830] bg-[#111216] px-2.5 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  disabled={selectedRepoId === null || askMutation.isPending}
+                  placeholder={
+                    selectedRepoId === null
+                      ? "Connect a repository first..."
+                      : "Ask about functions, auth flows, or dependencies..."
+                  }
+                  className="h-9 flex-1 rounded-md border border-[#262830] bg-[#111216] px-3 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-blue-500/50 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={
+                    selectedRepoId === null ||
+                    !question.trim() ||
+                    askMutation.isPending
+                  }
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {askMutation.isPending ? "Thinking..." : "Ask"}
+                </button>
+              </div>
             </form>
           </div>
         </div>

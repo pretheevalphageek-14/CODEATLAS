@@ -534,15 +534,22 @@ export function fetchConversation(id: number): Promise<ConversationDetailOut> {
   return apiRequest<ConversationDetailOut>(`/api/v1/assistant/conversations/${id}`);
 }
 
+export type AssistantReasoningMode = "standard" | "architecture" | "debugging";
+
 export function askAssistant(
   conversationId: number,
-  question: string
+  question: string,
+  options?: { focusFile?: string; reasoningMode?: AssistantReasoningMode }
 ): Promise<MessageOut> {
   return apiRequest<MessageOut>(
     `/api/v1/assistant/conversations/${conversationId}/messages`,
     {
       method: "POST",
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({
+        question,
+        focus_file: options?.focusFile?.trim() || null,
+        reasoning_mode: options?.reasoningMode || "standard",
+      }),
     }
   );
 }

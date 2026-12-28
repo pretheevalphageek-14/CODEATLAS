@@ -26,6 +26,8 @@ async def generate_grounded_answer(
     retrieved_chunks: List[RetrievedChunk],
     history: List[Dict[str, str]],
     settings: Settings,
+    kg_context: str = "",
+    reasoning_mode: str = "standard",
 ) -> Tuple[str, List[SourceCitation], List[str]]:
     """Generate a grounded codebase answer using OpenAI Chat Completions."""
     if not settings.openai_configured:
@@ -52,9 +54,16 @@ async def generate_grounded_answer(
     for turn in history[-6:]:
         messages.append({"role": turn["role"], "content": turn["content"]})
 
+    mode_instruction = {
+        "architecture": "Focus on module boundaries, dependency flows, and system structure.",
+        "debugging": "Focus on control flow, error handling, edge cases, and potential root causes.",
+    }.get(reasoning_mode, "Provide a clear, evidence-backed technical explanation.")
+
+    kg_section = f"\n\n{kg_context}" if kg_context else ""
     user_prompt = (
-        f"Repository: {repo_full_name}\n\n"
-        f"Retrieved Source-Code Evidence:\n{context_text}\n\n"
+        f"Repository: {repo_full_name}\n"
+        f"Reasoning Mode: {reasoning_mode} ({mode_instruction})\n\n"
+        f"Retrieved Source-Code Evidence:\n{context_text}{kg_section}\n\n"
         f"Developer Question: {question}\n\n"
         "Respond with a JSON object containing:\n"
         '- "answer": string (markdown explanation with `file_path:start-end` references)\n'

@@ -1,7 +1,7 @@
 """Pydantic schemas for AI Codebase Assistant conversations and citations."""
 
 from datetime import datetime
-from typing import List
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -26,6 +26,8 @@ class AskAssistantRequest(BaseModel):
     """Send a question to the repository AI assistant."""
 
     question: str = Field(..., min_length=2, max_length=4000)
+    focus_file: Optional[str] = Field(default=None, max_length=500)
+    reasoning_mode: Literal["standard", "architecture", "debugging"] = "standard"
 
 
 class MessageOut(BaseModel):
