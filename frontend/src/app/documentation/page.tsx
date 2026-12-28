@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileText, Sparkles } from "lucide-react";
+import { Check, Copy, Download, FileText, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { RepoSelector } from "@/components/shared/repo-selector";
@@ -25,6 +25,7 @@ export default function DocumentationPage() {
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
   const [docType, setDocType] = useState("readme");
   const [draftMarkdown, setDraftMarkdown] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const { data: repos = [] } = useQuery({
     queryKey: ["repositories"],
@@ -68,6 +69,13 @@ export default function DocumentationPage() {
         `Saved ${docType}.md successfully.`
       );
     }
+  };
+
+  const handleCopy = async () => {
+    if (!draftMarkdown) return;
+    await navigator.clipboard.writeText(draftMarkdown);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   return (
@@ -115,6 +123,15 @@ export default function DocumentationPage() {
             <button
               type="button"
               disabled={!draftMarkdown}
+              onClick={handleCopy}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#262830] bg-[#16181d] px-3 text-xs font-medium text-zinc-200 hover:border-zinc-700 disabled:opacity-50"
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+            <button
+              type="button"
+              disabled={!draftMarkdown}
               onClick={handleExport}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#262830] bg-[#16181d] px-3 text-xs font-medium text-zinc-200 hover:border-zinc-700 disabled:opacity-50"
             >
@@ -123,6 +140,25 @@ export default function DocumentationPage() {
             </button>
           </div>
         </div>
+
+        {docs.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] uppercase text-zinc-400">Saved Artifacts:</span>
+            {docs.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => {
+                  setDocType(d.doc_type);
+                  setDraftMarkdown(d.content_markdown);
+                }}
+                className="rounded border border-[#262830] bg-[#16181d] px-2.5 py-1 text-[11px] text-zinc-300 hover:border-blue-500/40"
+              >
+                {d.title}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4">
           {!draftMarkdown ? (
