@@ -30,12 +30,32 @@ class ParsedDependency:
 
 
 @dataclass
+class ParsedCall:
+    """Function/method call site extracted from AST."""
+
+    caller_symbol: str
+    callee_name: str
+    line_number: int
+
+
+@dataclass
+class ParsedInheritance:
+    """Class inheritance relationship extracted from AST."""
+
+    class_name: str
+    base_name: str
+    line_number: int
+
+
+@dataclass
 class ParseResult:
     """Combined AST parsing output for a single file."""
 
     line_count: int
     chunks: List[ParsedChunk]
     dependencies: List[ParsedDependency]
+    calls: List[ParsedCall]
+    inheritances: List[ParsedInheritance]
 
 
 _LANGUAGES: Dict[str, tree_sitter.Language] = {
@@ -271,12 +291,38 @@ def _fallback_chunks(file_path: str, lines: List[str], window: int = 80) -> List
     return chunks
 
 
+def _collect_calls_in_subtree(
+    node: tree_sitter.Node,
+    source_bytes: bytes,
+    caller_symbol: str,
+    call_node_types: set[str],
+    out: List[ParsedCall],
+) -> None:
+    if node.type in call_node_types:
+        fn_node = node.child_by_field_name("function")
+        if fn_node is not None:
+            raw = _node_text(fn_node, source_bytes).strip()
+            callee = raw.split(".")[-1].split("(")[0].strip()
+            if callee and callee.isidentifier():
+                out.append(
+                    ParsedCall(
+                        caller_symbol=caller_symbol,
+                        callee_name=callee,
+                        line_number=node.start_point.row + 1,
+                    )
+                )
+    for child in node.children:
+        _collect_calls_in_subtree(child, source_bytes, caller_symbol, call_node_types, out)
+
+
 def parse_source_code(file_path: str, language: str, content: str) -> ParseResult:
     """Parse source code with Tree-sitter when supported, falling back cleanly."""
     lines = content.splitlines()
     line_count = len(lines)
     chunks: List[ParsedChunk] = []
     deps: List[ParsedDependency] = []
+    calls: List[ParsedCall] = []
+    inheritances: List[ParsedInheritance] = []
 
     ts_lang = _LANGUAGES.get(language)
     if ts_lang is not None and content.strip():
@@ -285,10 +331,52 @@ def parse_source_code(file_path: str, language: str, content: str) -> ParseResul
         tree = parser.parse(source_bytes)
         if language == "Python":
             chunks, deps = _parse_python(tree.root_node, source_bytes, lines)
+            for c in chunks:
+                if c.symbol_type in {"function", "method"}:
+                    sub_tree = parser.parse(c.content.encode("utf-8", errors="replace"))
+                    _collect_calls_in_subtree(
+                        sub_tree.root_node,
+                        c.content.encode("utf-8", errors="replace"),
+                        c.symbol_name,
+                        {"call"},
+                        calls,
+                    )
+            for child in tree.root_node.children:
+                if child.type == "class_definition":
+                    cls_name = _extract_identifier(child, source_bytes) or "AnonymousClass"
+                    supers = child.child_by_field_name("superclasses")
+                    if supers is not None:
+                        for arg in supers.children:
+                            if arg.type in {"identifier", "attribute"}:
+                                base = _node_text(arg, source_bytes).split(".")[-1].strip()
+                                if base:
+                                    inheritances.append(
+                                        ParsedInheritance(
+                                            class_name=cls_name,
+                                            base_name=base,
+                                            line_number=child.start_point.row + 1,
+                                        )
+                                    )
         else:
             chunks, deps = _parse_js_ts(tree.root_node, source_bytes, lines)
+            for c in chunks:
+                if c.symbol_type in {"function", "method"}:
+                    sub_tree = parser.parse(c.content.encode("utf-8", errors="replace"))
+                    _collect_calls_in_subtree(
+                        sub_tree.root_node,
+                        c.content.encode("utf-8", errors="replace"),
+                        c.symbol_name,
+                        {"call_expression"},
+                        calls,
+                    )
 
     if not chunks and content.strip():
         chunks = _fallback_chunks(file_path, lines)
 
-    return ParseResult(line_count=line_count, chunks=chunks, dependencies=deps)
+    return ParseResult(
+        line_count=line_count,
+        chunks=chunks,
+        dependencies=deps,
+        calls=calls,
+        inheritances=inheritances,
+    )

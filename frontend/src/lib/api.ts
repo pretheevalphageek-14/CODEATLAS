@@ -635,6 +635,41 @@ export interface ManifestPreviewOut {
   removed: number;
 }
 
+export interface KGNodeOut {
+  id: number;
+  node_key: string;
+  node_type: string;
+  name: string;
+  file_path: string | null;
+  language: string | null;
+  start_line: number | null;
+  end_line: number | null;
+}
+
+export interface KGEdgeOut {
+  id: number;
+  source_key: string;
+  target_key: string;
+  edge_type: string;
+  confidence: string;
+  line_number: number | null;
+}
+
+export interface KnowledgeGraphResponse {
+  repository_id: number;
+  node_counts: Record<string, number>;
+  edge_counts: Record<string, number>;
+  nodes: KGNodeOut[];
+  edges: KGEdgeOut[];
+}
+
+export interface KGNeighborsResponse {
+  repository_id: number;
+  node: KGNodeOut;
+  incoming: KGEdgeOut[];
+  outgoing: KGEdgeOut[];
+}
+
 export function fetchRecentProjects(): Promise<RepositoryOut[]> {
   return apiRequest<RepositoryOut[]>("/api/v1/local-projects/recent");
 }
@@ -656,5 +691,39 @@ export function fetchManifestPreview(
   const q = branch ? `?branch=${encodeURIComponent(branch)}` : "";
   return apiRequest<ManifestPreviewOut>(
     `/api/v1/repositories/${repoId}/ingestion/preview${q}`
+  );
+}
+
+export function fetchKnowledgeGraph(
+  repoId: number | string,
+  nodeType?: string,
+  search?: string
+): Promise<KnowledgeGraphResponse> {
+  const params = new URLSearchParams();
+  if (nodeType) params.set("node_type", nodeType);
+  if (search) params.set("search", search);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return apiRequest<KnowledgeGraphResponse>(
+    `/api/v1/repositories/${repoId}/knowledge-graph${qs}`
+  );
+}
+
+export function rebuildKnowledgeGraph(
+  repoId: number | string
+): Promise<KnowledgeGraphResponse> {
+  return apiRequest<KnowledgeGraphResponse>(
+    `/api/v1/repositories/${repoId}/knowledge-graph/rebuild`,
+    { method: "POST" }
+  );
+}
+
+export function fetchKGNeighbors(
+  repoId: number | string,
+  nodeKey: string
+): Promise<KGNeighborsResponse> {
+  return apiRequest<KGNeighborsResponse>(
+    `/api/v1/repositories/${repoId}/knowledge-graph/neighbors?node_key=${encodeURIComponent(
+      nodeKey
+    )}`
   );
 }

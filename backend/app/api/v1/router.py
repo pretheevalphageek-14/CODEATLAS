@@ -9,6 +9,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.documentation import router as documentation_router
 from app.api.v1.health import router as health_router
 from app.api.v1.indexing import router as indexing_router
+from app.api.v1.knowledge_graph import router as knowledge_graph_router
 from app.api.v1.local_projects import router as local_projects_router
 from app.api.v1.repositories import router as repositories_router
 from app.api.v1.retrieval import router as retrieval_router
@@ -20,6 +21,7 @@ api_v1_router.include_router(health_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(repositories_router)
 api_v1_router.include_router(indexing_router)
+api_v1_router.include_router(knowledge_graph_router)
 api_v1_router.include_router(local_projects_router)
 api_v1_router.include_router(retrieval_router)
 api_v1_router.include_router(assistant_router)

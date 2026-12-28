@@ -8,6 +8,7 @@ from app.models.intelligence import (
     IndexingJob,
     RepositoryFile,
 )
+from app.models.knowledge_graph import KGEdge, KGNode
 from app.models.repository import Repository, RepositoryBranch
 from app.models.security_docs import GeneratedDocument, SecurityFinding
 from app.models.user import GitHubAccount, User
@@ -21,6 +22,8 @@ __all__ = [
     "CodeChunk",
     "FileDependency",
     "IndexingJob",
+    "KGNode",
+    "KGEdge",
     "Conversation",
     "Message",
     "AnalysisFinding",

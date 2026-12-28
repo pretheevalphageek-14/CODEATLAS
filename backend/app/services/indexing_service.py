@@ -171,6 +171,12 @@ async def run_indexing_pipeline(
             repo.indexing_status = "indexed"
             await db.commit()
 
+            from app.services.knowledge_graph_service import (
+                rebuild_repository_knowledge_graph,
+            )
+
+            await rebuild_repository_knowledge_graph(db, repo.id)
+
             if settings.openai_configured:
                 from app.services.embedding_service import (
                     embed_texts,
