@@ -9,11 +9,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.intelligence import CodeChunk, FileDependency, RepositoryFile
+from app.models.knowledge_graph import KGEdge, KGNode
 from app.schemas.architecture import (
     ArchitectureEdge,
     ArchitectureGraphResponse,
     ArchitectureNode,
     CircularDependency,
+    MultiLevelArchitectureResponse,
+    MultiLevelEdge,
+    MultiLevelNode,
 )
 
 
@@ -185,4 +189,165 @@ async def build_architecture_graph(
         edges=edges,
         circular_dependencies=cycles,
         modules=sorted(modules_set),
+    )
+
+
+async def build_multi_level_architecture(
+    db: AsyncSession,
+    repository_id: int,
+    level: str,
+) -> MultiLevelArchitectureResponse:
+    """Build Module, File, Call Graph, or Inheritance views from the shared Knowledge Graph."""
+    kg_nodes = (
+        await db.execute(select(KGNode).where(KGNode.repository_id == repository_id))
+    ).scalars().all()
+    kg_edges = (
+        await db.execute(select(KGEdge).where(KGEdge.repository_id == repository_id))
+    ).scalars().all()
+
+    node_by_key = {n.node_key: n for n in kg_nodes}
+
+    if level == "module":
+        file_to_module: Dict[str, str] = {}
+        for e in kg_edges:
+            if e.edge_type == "CONTAINS" and e.source_key.startswith("module:"):
+                file_to_module[e.target_key] = e.source_key
+
+        mod_nodes = [
+            MultiLevelNode(
+                id=n.node_key,
+                label=n.name,
+                group="module",
+                kind="module",
+            )
+            for n in kg_nodes
+            if n.node_type == "module"
+        ]
+        edge_weights: Dict[Tuple[str, str], int] = defaultdict(int)
+        for e in kg_edges:
+            if e.edge_type == "IMPORTS":
+                sm = file_to_module.get(e.source_key)
+                tm = file_to_module.get(e.target_key)
+                if sm and tm and sm != tm:
+                    edge_weights[(sm, tm)] += 1
+
+        mod_edges = [
+            MultiLevelEdge(
+                id=f"{s}->{t}",
+                source=s,
+                target=t,
+                edge_type="IMPORTS",
+                confidence="direct",
+                weight=w,
+            )
+            for (s, t), w in edge_weights.items()
+        ]
+        return MultiLevelArchitectureResponse(
+            repository_id=repository_id,
+            level="module",
+            nodes=mod_nodes,
+            edges=mod_edges,
+        )
+
+    if level == "call_graph":
+        call_edges = [e for e in kg_edges if e.edge_type == "CALLS"]
+        involved_keys = {e.source_key for e in call_edges} | {
+            e.target_key for e in call_edges
+        }
+        sym_nodes = [
+            MultiLevelNode(
+                id=n.node_key,
+                label=n.name,
+                group=n.file_path or "symbol",
+                kind=n.node_type,
+                file_path=n.file_path,
+                start_line=n.start_line,
+            )
+            for n in kg_nodes
+            if n.node_key in involved_keys
+        ]
+        return MultiLevelArchitectureResponse(
+            repository_id=repository_id,
+            level="call_graph",
+            nodes=sym_nodes,
+            edges=[
+                MultiLevelEdge(
+                    id=f"call:{e.id}",
+                    source=e.source_key,
+                    target=e.target_key,
+                    edge_type="CALLS",
+                    confidence=e.confidence,
+                )
+                for e in call_edges
+            ],
+        )
+
+    if level == "inheritance":
+        inh_edges = [e for e in kg_edges if e.edge_type == "INHERITS"]
+        involved_keys = {e.source_key for e in inh_edges} | {
+            e.target_key for e in inh_edges
+        }
+        cls_nodes = [
+            MultiLevelNode(
+                id=n.node_key,
+                label=n.name,
+                group=n.file_path or "class",
+                kind=n.node_type,
+                file_path=n.file_path,
+                start_line=n.start_line,
+            )
+            for n in kg_nodes
+            if n.node_key in involved_keys
+        ]
+        return MultiLevelArchitectureResponse(
+            repository_id=repository_id,
+            level="inheritance",
+            nodes=cls_nodes,
+            edges=[
+                MultiLevelEdge(
+                    id=f"inh:{e.id}",
+                    source=e.source_key,
+                    target=e.target_key,
+                    edge_type="INHERITS",
+                    confidence=e.confidence,
+                )
+                for e in inh_edges
+            ],
+        )
+
+    # Default 'file' level from Knowledge Graph
+    file_nodes = [
+        MultiLevelNode(
+            id=n.node_key,
+            label=n.name,
+            group=str(PurePosixPath(n.file_path).parts[0])
+            if n.file_path and len(PurePosixPath(n.file_path).parts) > 1
+            else "root",
+            kind="file",
+            file_path=n.file_path,
+            start_line=1,
+        )
+        for n in kg_nodes
+        if n.node_type == "file"
+    ][:200]
+    visible = {n.id for n in file_nodes}
+    file_edges = [
+        MultiLevelEdge(
+            id=f"imp:{e.id}",
+            source=e.source_key,
+            target=e.target_key,
+            edge_type="IMPORTS",
+            confidence=e.confidence,
+        )
+        for e in kg_edges
+        if e.edge_type == "IMPORTS"
+        and e.source_key in visible
+        and e.target_key in visible
+        and e.source_key in node_by_key
+    ]
+    return MultiLevelArchitectureResponse(
+        repository_id=repository_id,
+        level="file",
+        nodes=file_nodes,
+        edges=file_edges,
     )

@@ -228,6 +228,33 @@ export interface ArchitectureGraphResponse {
   modules: string[];
 }
 
+export type ArchitectureViewLevel = "file" | "module" | "call_graph" | "inheritance";
+
+export interface MultiLevelNode {
+  id: string;
+  label: string;
+  group: string;
+  kind: string;
+  file_path: string | null;
+  start_line: number | null;
+}
+
+export interface MultiLevelEdge {
+  id: string;
+  source: string;
+  target: string;
+  edge_type: string;
+  confidence: string;
+  weight: number;
+}
+
+export interface MultiLevelArchitectureResponse {
+  repository_id: number;
+  level: ArchitectureViewLevel;
+  nodes: MultiLevelNode[];
+  edges: MultiLevelEdge[];
+}
+
 export interface BugFindingOut {
   id: number;
   repository_id: number;
@@ -525,6 +552,15 @@ export function fetchArchitectureGraph(
 ): Promise<ArchitectureGraphResponse> {
   return apiRequest<ArchitectureGraphResponse>(
     `/api/v1/repositories/${repoId}/architecture`
+  );
+}
+
+export function fetchMultiLevelArchitecture(
+  repoId: number | string,
+  level: ArchitectureViewLevel
+): Promise<MultiLevelArchitectureResponse> {
+  return apiRequest<MultiLevelArchitectureResponse>(
+    `/api/v1/repositories/${repoId}/architecture/levels?level=${level}`
   );
 }
 
