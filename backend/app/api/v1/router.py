@@ -1,6 +1,7 @@
 """API v1 router aggregating all versioned endpoints."""
 
 from fastapi import APIRouter
+from app.api.v1.agents import router as agents_router
 from app.api.v1.analysis import router as analysis_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.architecture import router as architecture_router
@@ -30,6 +31,7 @@ api_v1_router.include_router(assistant_router)
 api_v1_router.include_router(architecture_router)
 api_v1_router.include_router(reverse_engineering_router)
 api_v1_router.include_router(behavioral_router)
+api_v1_router.include_router(agents_router)
 api_v1_router.include_router(analysis_router)
 api_v1_router.include_router(reviews_router)
 api_v1_router.include_router(security_router)

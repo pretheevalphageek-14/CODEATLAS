@@ -951,3 +951,62 @@ export function traceBehavioralPath(
     }
   );
 }
+
+export type AgentRole =
+  | "architecture_analyst"
+  | "bug_hunter"
+  | "refactor_planner"
+  | "security_auditor";
+
+export interface AgentToolStep {
+  step_index: number;
+  tool_name: string;
+  tool_input: string;
+  observation: string;
+}
+
+export interface SandboxedPatchProposal {
+  file_path: string;
+  rationale: string;
+  diff_preview: string;
+  applied_to_host: boolean;
+}
+
+export interface AgentRunResponse {
+  id: number;
+  repository_id: number;
+  agent_role: string;
+  goal: string;
+  status: string;
+  steps: AgentToolStep[];
+  proposed_patches: SandboxedPatchProposal[];
+  final_summary: string;
+  created_at: string;
+}
+
+export function runAutonomousAgent(
+  repoId: number | string,
+  agentRole: AgentRole,
+  goal: string,
+  maxSteps = 4
+): Promise<AgentRunResponse> {
+  return apiRequest<AgentRunResponse>(
+    `/api/v1/repositories/${repoId}/agents/run`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        agent_role: agentRole,
+        goal,
+        max_steps: maxSteps,
+      }),
+    }
+  );
+}
+
+export function fetchAgentRuns(
+  repoId: number | string
+): Promise<AgentRunResponse[]> {
+  return apiRequest<AgentRunResponse[]>(
+    `/api/v1/repositories/${repoId}/agents/runs`
+  );
+}
