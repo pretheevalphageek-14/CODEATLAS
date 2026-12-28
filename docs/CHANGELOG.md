@@ -1,5 +1,21 @@
 # Changelog
 
+## CODEATLAS 2.0 — Phases 01–14 (`2.0.0`)
+- **Phase 01 (Repository Ingestion Engine):** Unified incremental ingestion with manifest diffing, retry handling, and local/GitHub exclusion controls.
+- **Phase 02 (Repository Intelligence Engine & Knowledge Graph):** Normalized `KGNode` and `KGEdge` graph shared across all CODEATLAS 2.0 pillars, with AST call/inheritance extraction and `/knowledge-graph` APIs.
+- **Phase 03 (Interactive Architecture Visualization Engine):** Multi-level architecture views (`file`, `module`, `call_graph`, `inheritance`) with Knowledge Graph neighbor inspection.
+- **Phase 04 (Reverse Engineering Studio):** Three-tier analysis (`quick_scan`, `deep_analysis`, `forensic_analysis`) for technology fingerprinting, API/DB schema discovery, execution flows, forensic findings, and Markdown dossier export (`/reverse-engineering`).
+- **Phase 05 (Behavioral & Execution Intelligence):** Static branching complexity, async/concurrency detection, side-effect boundaries, and upstream/downstream KG path tracing (`/behavioral`).
+- **Phase 06 (Advanced AI Code Assistant):** Enriched RAG responses with 1-hop Knowledge Graph edges, Reverse Engineering Studio context, `reasoning_mode` (`standard`, `architecture`, `debugging`), and `focus_file` targeting.
+- **Phase 07 (Autonomous AI Agent System):** Sandboxed, read-only tool orchestration (`search_knowledge_graph`, `retrieve_code_evidence`, `inspect_behavioral_and_findings`) with review-only patch proposals (`applied_to_host=False`, `/agents`).
+- **Phase 08 (AI Code Review & Debugging):** Knowledge Graph blast-radius regression checks for PRs and local unified diffs (`/reviews/analyze-diff`), plus KG caller/callee debugging context (`/bugs/debug-context`).
+- **Phase 09 (Automated Testing & Refactoring):** Untested source file gap analyzer, AST-grounded `pytest`/`vitest` skeleton generator, and safe refactoring planner (`/testing`).
+- **Phase 10 (Security Intelligence Center):** Aggregated security telemetry and Knowledge Graph upstream attack-surface exposure (`/security/overview`).
+- **Phase 11 (Developer Analytics):** Knowledge Graph `fan_in`/`fan_out` coupling hubs and technical debt indicators (`/analytics/coupling`).
+- **Phase 12 (Documentation & Knowledge Center):** Enriched Markdown generation with Knowledge Graph hubs and Reverse Engineering API/DB discoveries, saved artifact history, and clipboard copy.
+- **Phase 13 (Advanced GitHub Integration):** GitHub token/webhook diagnostics, PR review counts, and remote branch sync (`/github/status`, `/github/sync-branches`).
+- **Phase 14 (Platform Optimization & Deployment):** End-to-end OpenAPI route integrity verification, security header validation, CI/CD & Docker readiness, and `2.0.0` release documentation.
+
 ## Desktop Phases D03–D07 — Complete Desktop Application (`1.1.0`)
 - **Phase D03 (Native Project Management):** Added `local_project_service.py`, `/api/v1/local-projects/*`, native Tauri folder picker (`pickLocalFolder`), and Welcome Screen (`/`).
 - **Phase D04 (Managed Backend Lifecycle):** Implemented OS AppData SQLite persistence (`get_default_appdata_db_url`), dynamic loopback port allocation, managed FastAPI startup/shutdown in `src-tauri/src/lib.rs`, and dynamic `resolveBackendUrl()` in the frontend.
