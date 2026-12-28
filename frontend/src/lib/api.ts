@@ -763,3 +763,108 @@ export function fetchKGNeighbors(
     )}`
   );
 }
+
+export type ReverseEngineeringScanMode =
+  | "quick_scan"
+  | "deep_analysis"
+  | "forensic_analysis";
+
+export interface TechStackItem {
+  name: string;
+  category: string;
+  confidence: string;
+  evidence: string[];
+}
+
+export interface ArchitectureLayerSummary {
+  layer: string;
+  file_count: number;
+  sample_files: string[];
+}
+
+export interface ArchitectureReconstruction {
+  total_files: number;
+  total_symbols: number;
+  total_kg_nodes: number;
+  total_kg_edges: number;
+  entry_points: string[];
+  hub_files: string[];
+  circular_dependencies: string[][];
+  layers: ArchitectureLayerSummary[];
+}
+
+export interface DiscoveredEndpoint {
+  method: string;
+  path: string;
+  handler: string;
+  file_path: string;
+  line_number: number;
+  framework: string;
+}
+
+export interface DatabaseModelSummary {
+  model_name: string;
+  table_name: string | null;
+  orm: string;
+  file_path: string;
+  line_number: number;
+  fields: string[];
+}
+
+export interface ExecutionFlowTrace {
+  entry_point: string;
+  flow_type: string;
+  steps: string[];
+  depth: number;
+}
+
+export interface ForensicFinding {
+  finding_id: string;
+  title: string;
+  severity: "low" | "medium" | "high" | "critical";
+  category: string;
+  file_path: string | null;
+  description: string;
+  evidence: string;
+}
+
+export interface ReverseEngineeringReport {
+  id: number;
+  repository_id: number;
+  scan_mode: ReverseEngineeringScanMode;
+  status: string;
+  summary: string;
+  tech_stack: TechStackItem[];
+  architecture: ArchitectureReconstruction;
+  api_endpoints: DiscoveredEndpoint[];
+  database_models: DatabaseModelSummary[];
+  execution_flows: ExecutionFlowTrace[];
+  forensic_findings: ForensicFinding[];
+  markdown_report: string;
+  created_at: string;
+}
+
+export function runReverseEngineeringScan(
+  repoId: number | string,
+  scanMode: ReverseEngineeringScanMode,
+  focusPath?: string
+): Promise<ReverseEngineeringReport> {
+  return apiRequest<ReverseEngineeringReport>(
+    `/api/v1/repositories/${repoId}/reverse-engineering/scan`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        scan_mode: scanMode,
+        focus_path: focusPath || null,
+      }),
+    }
+  );
+}
+
+export function fetchReverseEngineeringReports(
+  repoId: number | string
+): Promise<ReverseEngineeringReport[]> {
+  return apiRequest<ReverseEngineeringReport[]>(
+    `/api/v1/repositories/${repoId}/reverse-engineering/reports`
+  );
+}

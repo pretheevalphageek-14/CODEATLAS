@@ -13,6 +13,7 @@ from app.api.v1.knowledge_graph import router as knowledge_graph_router
 from app.api.v1.local_projects import router as local_projects_router
 from app.api.v1.repositories import router as repositories_router
 from app.api.v1.retrieval import router as retrieval_router
+from app.api.v1.reverse_engineering import router as reverse_engineering_router
 from app.api.v1.reviews import router as reviews_router
 from app.api.v1.security import router as security_router
 
@@ -26,6 +27,7 @@ api_v1_router.include_router(local_projects_router)
 api_v1_router.include_router(retrieval_router)
 api_v1_router.include_router(assistant_router)
 api_v1_router.include_router(architecture_router)
+api_v1_router.include_router(reverse_engineering_router)
 api_v1_router.include_router(analysis_router)
 api_v1_router.include_router(reviews_router)
 api_v1_router.include_router(security_router)

@@ -10,6 +10,7 @@ from app.models.intelligence import (
 )
 from app.models.knowledge_graph import KGEdge, KGNode
 from app.models.repository import Repository, RepositoryBranch
+from app.models.reverse_engineering import ReverseEngineeringReport
 from app.models.security_docs import GeneratedDocument, SecurityFinding
 from app.models.user import GitHubAccount, User
 
@@ -18,6 +19,7 @@ __all__ = [
     "GitHubAccount",
     "Repository",
     "RepositoryBranch",
+    "ReverseEngineeringReport",
     "RepositoryFile",
     "CodeChunk",
     "FileDependency",
