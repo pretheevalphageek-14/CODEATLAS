@@ -82,3 +82,23 @@ class GlobalAnalyticsOverview(BaseModel):
     total_indexed_files: int
     total_detected_issues: int
     average_health_score: Optional[int] = None
+
+
+class CouplingHotspotOut(BaseModel):
+    """Knowledge Graph coupling metrics for a file."""
+
+    file_path: str
+    fan_in: int
+    fan_out: int
+    total_coupling: int
+
+
+class RepositoryCouplingAnalyticsOut(BaseModel):
+    """Knowledge Graph coupling and technical debt indicators."""
+
+    repository_id: int
+    total_kg_nodes: int
+    total_kg_edges: int
+    average_coupling: float
+    top_coupled_files: List[CouplingHotspotOut] = []
+    technical_debt_indicators: List[str] = []

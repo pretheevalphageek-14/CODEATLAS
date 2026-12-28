@@ -7,8 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import get_optional_user_id
 from app.database.session import get_db
-from app.schemas.security_docs import GlobalAnalyticsOverview, RepositoryAnalyticsOut
+from app.schemas.security_docs import (
+    GlobalAnalyticsOverview,
+    RepositoryAnalyticsOut,
+    RepositoryCouplingAnalyticsOut,
+)
 from app.services.analytics_service import (
+    compute_coupling_analytics,
     compute_global_analytics,
     compute_repository_analytics,
 )
@@ -38,3 +43,17 @@ async def get_repository_analytics(
     """Return transparent health score and metrics for a repository."""
     repo = await get_accessible_repository(db, repo_id, user_id)
     return await compute_repository_analytics(db, repo.id)
+
+
+@router.get(
+    "/repositories/{repo_id}/analytics/coupling",
+    response_model=RepositoryCouplingAnalyticsOut,
+)
+async def get_repository_coupling_analytics(
+    repo_id: int,
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> RepositoryCouplingAnalyticsOut:
+    """Return Knowledge Graph coupling and technical debt indicators."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    return await compute_coupling_analytics(db, repo.id)

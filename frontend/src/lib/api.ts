@@ -1140,3 +1140,27 @@ export function fetchSecurityCenterOverview(
     `/api/v1/repositories/${repoId}/security/overview`
   );
 }
+
+export interface CouplingHotspotOut {
+  file_path: string;
+  fan_in: number;
+  fan_out: number;
+  total_coupling: number;
+}
+
+export interface RepositoryCouplingAnalyticsOut {
+  repository_id: number;
+  total_kg_nodes: number;
+  total_kg_edges: number;
+  average_coupling: number;
+  top_coupled_files: CouplingHotspotOut[];
+  technical_debt_indicators: string[];
+}
+
+export function fetchRepositoryCouplingAnalytics(
+  repoId: number | string
+): Promise<RepositoryCouplingAnalyticsOut> {
+  return apiRequest<RepositoryCouplingAnalyticsOut>(
+    `/api/v1/repositories/${repoId}/analytics/coupling`
+  );
+}

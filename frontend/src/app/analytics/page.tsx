@@ -5,7 +5,11 @@ import { BarChart3, HeartPulse } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { RepoSelector } from "@/components/shared/repo-selector";
-import { fetchRepositories, fetchRepositoryAnalytics } from "@/lib/api";
+import {
+  fetchRepositories,
+  fetchRepositoryAnalytics,
+  fetchRepositoryCouplingAnalytics,
+} from "@/lib/api";
 
 export default function AnalyticsPage() {
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
@@ -24,6 +28,12 @@ export default function AnalyticsPage() {
   const { data: analytics, isLoading } = useQuery({
     queryKey: ["repo-analytics", selectedRepoId],
     queryFn: () => fetchRepositoryAnalytics(selectedRepoId as number),
+    enabled: selectedRepoId !== null,
+  });
+
+  const { data: coupling } = useQuery({
+    queryKey: ["repo-coupling-analytics", selectedRepoId],
+    queryFn: () => fetchRepositoryCouplingAnalytics(selectedRepoId as number),
     enabled: selectedRepoId !== null,
   });
 
@@ -97,6 +107,53 @@ export default function AnalyticsPage() {
                 {analytics.health_formula}
               </p>
             </div>
+
+            {coupling && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-medium text-zinc-100">
+                      Knowledge Graph Coupling Hubs
+                    </h2>
+                    <span className="font-mono text-[11px] text-blue-400">
+                      avg {coupling.average_coupling} · {coupling.total_kg_edges} edges
+                    </span>
+                  </div>
+                  {coupling.top_coupled_files.length === 0 ? (
+                    <p className="text-xs text-zinc-500">
+                      No Knowledge Graph file coupling edges recorded.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {coupling.top_coupled_files.map((item) => (
+                        <div
+                          key={item.file_path}
+                          className="flex items-center justify-between rounded border border-[#262830] bg-[#111216] px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="truncate font-mono text-zinc-200">
+                            {item.file_path}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] text-blue-400">
+                            in:{item.fan_in} · out:{item.fan_out}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4 space-y-2.5">
+                  <h2 className="text-sm font-medium text-zinc-100">
+                    Technical Debt Indicators
+                  </h2>
+                  <ul className="list-disc space-y-1.5 pl-4 text-xs text-zinc-300">
+                    {coupling.technical_debt_indicators.map((ind, idx) => (
+                      <li key={idx}>{ind}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

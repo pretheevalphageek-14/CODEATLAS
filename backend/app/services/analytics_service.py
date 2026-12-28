@@ -8,8 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.analysis import AnalysisFinding
 from app.models.intelligence import CodeChunk, RepositoryFile
+from app.models.knowledge_graph import KGEdge, KGNode
 from app.models.security_docs import SecurityFinding
-from app.schemas.security_docs import GlobalAnalyticsOverview, RepositoryAnalyticsOut
+from app.schemas.security_docs import (
+    CouplingHotspotOut,
+    GlobalAnalyticsOverview,
+    RepositoryAnalyticsOut,
+    RepositoryCouplingAnalyticsOut,
+)
 from app.services.architecture_service import build_architecture_graph
 from app.services.repository_service import list_accessible_repositories
 
@@ -141,4 +147,80 @@ async def compute_global_analytics(
         total_indexed_files=indexed_files,
         total_detected_issues=bug_count + sec_count,
         average_health_score=avg_score,
+    )
+
+
+async def compute_coupling_analytics(
+    db: AsyncSession, repository_id: int
+) -> RepositoryCouplingAnalyticsOut:
+    """Compute Knowledge Graph fan-in/fan-out coupling and technical debt indicators."""
+    files = (
+        await db.execute(
+            select(RepositoryFile).where(RepositoryFile.repository_id == repository_id)
+        )
+    ).scalars().all()
+    nodes = (
+        await db.execute(
+            select(KGNode).where(KGNode.repository_id == repository_id)
+        )
+    ).scalars().all()
+    edges = (
+        await db.execute(
+            select(KGEdge).where(KGEdge.repository_id == repository_id)
+        )
+    ).scalars().all()
+
+    fan_in: Counter[str] = Counter()
+    fan_out: Counter[str] = Counter()
+    for e in edges:
+        if e.source_key.startswith("file:") and e.target_key.startswith("file:"):
+            src = e.source_key.removeprefix("file:")
+            tgt = e.target_key.removeprefix("file:")
+            if src != tgt:
+                fan_out[src] += 1
+                fan_in[tgt] += 1
+
+    all_paths = {f.file_path for f in files} | set(fan_in.keys()) | set(fan_out.keys())
+    hotspots: List[CouplingHotspotOut] = []
+    for fp in all_paths:
+        fi = fan_in.get(fp, 0)
+        fo = fan_out.get(fp, 0)
+        if fi + fo > 0:
+            hotspots.append(
+                CouplingHotspotOut(
+                    file_path=fp,
+                    fan_in=fi,
+                    fan_out=fo,
+                    total_coupling=fi + fo,
+                )
+            )
+    hotspots.sort(key=lambda h: (-h.total_coupling, -h.fan_in, h.file_path))
+
+    avg_coupling = (
+        round(sum(h.total_coupling for h in hotspots) / len(hotspots), 2)
+        if hotspots
+        else 0.0
+    )
+
+    debt_indicators: List[str] = []
+    large_files = [f for f in files if f.line_count >= 300]
+    if large_files:
+        debt_indicators.append(
+            f"{len(large_files)} file(s) exceed 300 lines and may benefit from modularization."
+        )
+    high_coupling = [h for h in hotspots if h.total_coupling >= 5]
+    if high_coupling:
+        debt_indicators.append(
+            f"{len(high_coupling)} high-coupling hub file(s) have >= 5 Knowledge Graph connections."
+        )
+    if not debt_indicators and files:
+        debt_indicators.append("No elevated structural coupling or file-size debt detected.")
+
+    return RepositoryCouplingAnalyticsOut(
+        repository_id=repository_id,
+        total_kg_nodes=len(nodes),
+        total_kg_edges=len(edges),
+        average_coupling=avg_coupling,
+        top_coupled_files=hotspots[:12],
+        technical_debt_indicators=debt_indicators,
     )
