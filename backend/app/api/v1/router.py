@@ -19,9 +19,11 @@ from app.api.v1.reverse_engineering import router as reverse_engineering_router
 from app.api.v1.reviews import router as reviews_router
 from app.api.v1.security import router as security_router
 from app.api.v1.testing_refactor import router as testing_refactor_router
+from app.api.v1.workspaces import router as workspaces_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(workspaces_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(repositories_router)
 api_v1_router.include_router(indexing_router)

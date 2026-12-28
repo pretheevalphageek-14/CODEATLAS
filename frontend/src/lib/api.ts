@@ -1193,3 +1193,82 @@ export function syncGitHubBranches(
     { method: "POST" }
   );
 }
+
+export interface WorkspaceOut {
+  id: number;
+  name: string;
+  description: string;
+  repository_ids: number[];
+  active_repository_id: number | null;
+  layout_mode: "standard" | "split";
+  settings: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkspaceBackupOut {
+  schema_version: string;
+  exported_at: string;
+  workspace: WorkspaceOut;
+}
+
+export function fetchWorkspaces(): Promise<WorkspaceOut[]> {
+  return apiRequest<WorkspaceOut[]>("/api/v1/workspaces");
+}
+
+export function createWorkspace(payload: {
+  name: string;
+  description?: string;
+  repository_ids?: number[];
+  active_repository_id?: number | null;
+  layout_mode?: "standard" | "split";
+}): Promise<WorkspaceOut> {
+  return apiRequest<WorkspaceOut>("/api/v1/workspaces", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateWorkspace(
+  workspaceId: number,
+  payload: {
+    name?: string;
+    description?: string;
+    repository_ids?: number[];
+    active_repository_id?: number | null;
+    layout_mode?: "standard" | "split";
+  }
+): Promise<WorkspaceOut> {
+  return apiRequest<WorkspaceOut>(`/api/v1/workspaces/${workspaceId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteWorkspace(workspaceId: number): Promise<void> {
+  return apiRequest<void>(`/api/v1/workspaces/${workspaceId}`, {
+    method: "DELETE",
+  });
+}
+
+export function exportWorkspaceBackup(
+  workspaceId: number
+): Promise<WorkspaceBackupOut> {
+  return apiRequest<WorkspaceBackupOut>(
+    `/api/v1/workspaces/${workspaceId}/backup`
+  );
+}
+
+export function restoreWorkspaceBackup(payload: {
+  name: string;
+  description?: string;
+  repository_ids?: number[];
+  active_repository_id?: number | null;
+  layout_mode?: "standard" | "split";
+  settings?: Record<string, unknown>;
+}): Promise<WorkspaceOut> {
+  return apiRequest<WorkspaceOut>("/api/v1/workspaces/restore", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

@@ -16,6 +16,7 @@ import {
   FlaskConical,
   FolderGit2,
   GitBranch,
+  Layers,
   LayoutDashboard,
   Maximize2,
   Minimize2,
@@ -28,6 +29,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CommandPalette } from "@/components/layout/command-palette";
 import { StartupSplash } from "@/components/layout/startup-splash";
 import {
   fetchRepositories,
@@ -49,6 +51,7 @@ interface DockItem {
 
 const DOCK_ITEMS: DockItem[] = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Workspaces", href: "/workspaces", icon: Layers },
   { label: "Repositories", href: "/repositories", icon: FolderGit2 },
   { label: "Architecture", href: "/architecture", icon: Network },
   { label: "Studio", href: "/reverse-engineering", icon: ScanSearch },
@@ -78,6 +81,7 @@ export function AppShell({
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchText, setSearchText] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [desktopInfo, setDesktopInfo] = useState<DesktopRuntimeInfo | null>(null);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const prefersReducedMotion = useReducedMotion();
@@ -137,7 +141,7 @@ export function AppShell({
       const key = e.key.toLowerCase();
       if (key === "k") {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        setPaletteOpen((prev) => !prev);
         return;
       }
       const routeMap: Record<string, string> = {
@@ -468,6 +472,11 @@ export function AppShell({
           </>
         )}
       </nav>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        repos={repos}
+      />
     </div>
   );
 }

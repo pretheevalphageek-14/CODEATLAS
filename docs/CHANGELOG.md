@@ -1,5 +1,9 @@
 # Changelog
 
+## Workstation Stage 1 — Desktop Foundation & Native Workspace (`2.1.0-stage1`)
+- **Multi-Workspace Management:** Added `Workspace` ORM model, `/api/v1/workspaces` CRUD + `/backup` & `/restore` endpoints, and `/workspaces` UI (`WorkspaceManager`) supporting multiple open repositories, layout modes (`standard` / `split`), and JSON backup/restore.
+- **Command Palette (`Ctrl+K`):** Added interactive keyboard-navigable `CommandPalette` modal in `AppShell` for instant route navigation and repository switching.
+
 ## CODEATLAS 2.0 — Phases 01–14 (`2.0.0`)
 - **Phase 01 (Repository Ingestion Engine):** Unified incremental ingestion with manifest diffing, retry handling, and local/GitHub exclusion controls.
 - **Phase 02 (Repository Intelligence Engine & Knowledge Graph):** Normalized `KGNode` and `KGEdge` graph shared across all CODEATLAS 2.0 pillars, with AST call/inheritance extraction and `/knowledge-graph` APIs.
