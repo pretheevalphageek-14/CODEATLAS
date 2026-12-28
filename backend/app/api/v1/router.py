@@ -6,6 +6,7 @@ from app.api.v1.analytics import router as analytics_router
 from app.api.v1.architecture import router as architecture_router
 from app.api.v1.assistant import router as assistant_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.behavioral import router as behavioral_router
 from app.api.v1.documentation import router as documentation_router
 from app.api.v1.health import router as health_router
 from app.api.v1.indexing import router as indexing_router
@@ -28,6 +29,7 @@ api_v1_router.include_router(retrieval_router)
 api_v1_router.include_router(assistant_router)
 api_v1_router.include_router(architecture_router)
 api_v1_router.include_router(reverse_engineering_router)
+api_v1_router.include_router(behavioral_router)
 api_v1_router.include_router(analysis_router)
 api_v1_router.include_router(reviews_router)
 api_v1_router.include_router(security_router)

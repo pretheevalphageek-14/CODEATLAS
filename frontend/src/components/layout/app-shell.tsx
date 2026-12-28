@@ -50,6 +50,7 @@ const DOCK_ITEMS: DockItem[] = [
   { label: "Repositories", href: "/repositories", icon: FolderGit2 },
   { label: "Architecture", href: "/architecture", icon: Network },
   { label: "Studio", href: "/reverse-engineering", icon: ScanSearch },
+  { label: "Behavior", href: "/behavioral", icon: Activity },
   { label: "Assistant", href: "/assistant", icon: Bot },
   { label: "Docs", href: "/documentation", icon: FileText },
   { label: "Analytics", href: "/analytics", icon: BarChart3 },

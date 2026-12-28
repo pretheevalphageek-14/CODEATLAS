@@ -868,3 +868,79 @@ export function fetchReverseEngineeringReports(
     `/api/v1/repositories/${repoId}/reverse-engineering/reports`
   );
 }
+
+export interface BehavioralHotspot {
+  file_path: string;
+  symbol_name: string;
+  symbol_type: string;
+  start_line: number;
+  end_line: number;
+  branch_score: number;
+  is_async: boolean;
+  side_effects: string[];
+}
+
+export interface BehavioralFlowSummary {
+  root_key: string;
+  root_label: string;
+  flow_kind: string;
+  hop_count: number;
+  steps: string[];
+  contains_async: boolean;
+  side_effects: string[];
+}
+
+export interface BehavioralOverviewResponse {
+  repository_id: number;
+  status: string;
+  summary: string;
+  total_symbols_analyzed: number;
+  async_symbol_count: number;
+  side_effect_symbol_count: number;
+  entry_flows: BehavioralFlowSummary[];
+  complexity_hotspots: BehavioralHotspot[];
+  traceable_targets: string[];
+}
+
+export interface BehavioralTraceHop {
+  depth: number;
+  source_key: string;
+  target_key: string;
+  edge_type: string;
+}
+
+export interface BehavioralTraceResponse {
+  repository_id: number;
+  target_key: string;
+  direction: "downstream" | "upstream";
+  visited_nodes: string[];
+  hops: BehavioralTraceHop[];
+  reached_side_effects: string[];
+}
+
+export function fetchBehavioralOverview(
+  repoId: number | string
+): Promise<BehavioralOverviewResponse> {
+  return apiRequest<BehavioralOverviewResponse>(
+    `/api/v1/repositories/${repoId}/behavioral/overview`
+  );
+}
+
+export function traceBehavioralPath(
+  repoId: number | string,
+  targetKey: string,
+  direction: "downstream" | "upstream" = "downstream",
+  maxDepth = 4
+): Promise<BehavioralTraceResponse> {
+  return apiRequest<BehavioralTraceResponse>(
+    `/api/v1/repositories/${repoId}/behavioral/trace`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        target_key: targetKey,
+        direction,
+        max_depth: maxDepth,
+      }),
+    }
+  );
+}
