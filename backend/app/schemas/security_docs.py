@@ -22,6 +22,26 @@ class SecurityFindingOut(BaseModel):
     created_at: datetime
 
 
+class AttackSurfaceExposure(BaseModel):
+    """Knowledge Graph upstream exposure for a file with security findings."""
+
+    vulnerable_file: str
+    finding_count: int
+    highest_severity: str
+    upstream_callers: List[str] = []
+
+
+class SecurityCenterOverviewOut(BaseModel):
+    """Aggregated Security Intelligence Center telemetry."""
+
+    repository_id: int
+    total_findings: int
+    external_dependency_count: int
+    severity_counts: Dict[str, int] = {}
+    category_counts: Dict[str, int] = {}
+    attack_surface: List[AttackSurfaceExposure] = []
+
+
 class GenerateDocumentationRequest(BaseModel):
     """Request to generate repository documentation in Markdown."""
 

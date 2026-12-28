@@ -1,13 +1,16 @@
 """Static security intelligence and secret detection service."""
 
 import re
-from typing import List, Tuple
+from collections import Counter, defaultdict
+from typing import Dict, List, Set, Tuple
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.intelligence import CodeChunk
+from app.models.intelligence import CodeChunk, FileDependency
+from app.models.knowledge_graph import KGEdge
 from app.models.security_docs import SecurityFinding
+from app.schemas.security_docs import AttackSurfaceExposure, SecurityCenterOverviewOut
 
 SECURITY_RULES: List[Tuple[re.Pattern[str], str, str, str, str, str]] = [
     (
@@ -126,3 +129,77 @@ async def run_security_scan(
     for f in findings:
         await db.refresh(f)
     return findings
+
+
+SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+
+
+async def get_security_center_overview(
+    db: AsyncSession, repository_id: int
+) -> SecurityCenterOverviewOut:
+    """Aggregate security findings with Knowledge Graph upstream attack-surface exposure."""
+    findings = (
+        await db.execute(
+            select(SecurityFinding).where(SecurityFinding.repository_id == repository_id)
+        )
+    ).scalars().all()
+    deps = (
+        await db.execute(
+            select(FileDependency).where(
+                FileDependency.repository_id == repository_id,
+                FileDependency.is_internal.is_(False),
+            )
+        )
+    ).scalars().all()
+    edges = (
+        await db.execute(
+            select(KGEdge).where(KGEdge.repository_id == repository_id)
+        )
+    ).scalars().all()
+
+    severity_counts = Counter(f.severity for f in findings)
+    category_counts = Counter(f.category for f in findings)
+
+    by_file: Dict[str, List[SecurityFinding]] = defaultdict(list)
+    for f in findings:
+        by_file[f.file_path].append(f)
+
+    upstream_map: Dict[str, Set[str]] = defaultdict(set)
+    for e in edges:
+        if e.target_key.startswith("file:") and e.source_key.startswith("file:"):
+            tgt = e.target_key.removeprefix("file:")
+            src = e.source_key.removeprefix("file:")
+            if src != tgt:
+                upstream_map[tgt].add(src)
+
+    attack_surface: List[AttackSurfaceExposure] = []
+    for fp, file_findings in by_file.items():
+        highest = max(
+            file_findings,
+            key=lambda x: SEVERITY_RANK.get(x.severity.lower(), 0),
+        ).severity
+        attack_surface.append(
+            AttackSurfaceExposure(
+                vulnerable_file=fp,
+                finding_count=len(file_findings),
+                highest_severity=highest,
+                upstream_callers=sorted(upstream_map.get(fp, set()))[:10],
+            )
+        )
+
+    attack_surface.sort(
+        key=lambda a: (
+            -SEVERITY_RANK.get(a.highest_severity.lower(), 0),
+            -len(a.upstream_callers),
+            -a.finding_count,
+        )
+    )
+
+    return SecurityCenterOverviewOut(
+        repository_id=repository_id,
+        total_findings=len(findings),
+        external_dependency_count=len({d.target_module for d in deps}),
+        severity_counts=dict(severity_counts),
+        category_counts=dict(category_counts),
+        attack_surface=attack_surface[:20],
+    )

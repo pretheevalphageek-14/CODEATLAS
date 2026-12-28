@@ -9,9 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import get_optional_user_id
 from app.database.session import get_db
 from app.models.security_docs import SecurityFinding
-from app.schemas.security_docs import SecurityFindingOut
+from app.schemas.security_docs import SecurityCenterOverviewOut, SecurityFindingOut
 from app.services.repository_service import get_accessible_repository
-from app.services.security_service import run_security_scan
+from app.services.security_service import (
+    get_security_center_overview,
+    run_security_scan,
+)
 
 router = APIRouter(tags=["Security Intelligence"])
 
@@ -50,3 +53,17 @@ async def list_repository_security_findings(
         )
     ).scalars().all()
     return [SecurityFindingOut.model_validate(f, from_attributes=True) for f in rows]
+
+
+@router.get(
+    "/repositories/{repo_id}/security/overview",
+    response_model=SecurityCenterOverviewOut,
+)
+async def security_center_overview(
+    repo_id: int,
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityCenterOverviewOut:
+    """Return aggregated security telemetry and KG attack-surface exposure."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    return await get_security_center_overview(db, repo.id)

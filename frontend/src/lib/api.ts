@@ -1116,3 +1116,27 @@ export function fetchRefactoringPlan(
     `/api/v1/repositories/${repoId}/refactoring/plan`
   );
 }
+
+export interface AttackSurfaceExposure {
+  vulnerable_file: string;
+  finding_count: number;
+  highest_severity: string;
+  upstream_callers: string[];
+}
+
+export interface SecurityCenterOverviewOut {
+  repository_id: number;
+  total_findings: number;
+  external_dependency_count: number;
+  severity_counts: Record<string, number>;
+  category_counts: Record<string, number>;
+  attack_surface: AttackSurfaceExposure[];
+}
+
+export function fetchSecurityCenterOverview(
+  repoId: number | string
+): Promise<SecurityCenterOverviewOut> {
+  return apiRequest<SecurityCenterOverviewOut>(
+    `/api/v1/repositories/${repoId}/security/overview`
+  );
+}

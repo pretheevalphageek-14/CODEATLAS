@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { RepoSelector } from "@/components/shared/repo-selector";
 import {
   fetchRepositories,
+  fetchSecurityCenterOverview,
   fetchSecurityFindings,
   scanSecurity,
 } from "@/lib/api";
@@ -32,11 +33,20 @@ export default function SecurityPage() {
     enabled: selectedRepoId !== null,
   });
 
+  const { data: overview } = useQuery({
+    queryKey: ["security-overview", selectedRepoId],
+    queryFn: () => fetchSecurityCenterOverview(selectedRepoId as number),
+    enabled: selectedRepoId !== null,
+  });
+
   const scanMutation = useMutation({
     mutationFn: () => scanSecurity(selectedRepoId as number),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: ["security-findings", selectedRepoId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["security-overview", selectedRepoId],
       });
       await queryClient.invalidateQueries({ queryKey: ["global-analytics"] });
     },
@@ -71,6 +81,60 @@ export default function SecurityPage() {
             </button>
           </div>
         </div>
+
+        {overview && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4">
+              <p className="text-[11px] uppercase text-zinc-400">Total Findings</p>
+              <p className="mt-1 text-xl font-semibold text-zinc-100">
+                {overview.total_findings}
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4">
+              <p className="text-[11px] uppercase text-zinc-400">External Dependencies</p>
+              <p className="mt-1 text-xl font-semibold text-blue-400">
+                {overview.external_dependency_count}
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4">
+              <p className="text-[11px] uppercase text-zinc-400">Exposed Attack Surface Files</p>
+              <p className="mt-1 text-xl font-semibold text-rose-400">
+                {overview.attack_surface.length}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {overview && overview.attack_surface.length > 0 && (
+          <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5 space-y-2.5">
+            <h2 className="text-sm font-medium text-zinc-100">
+              Knowledge Graph Attack-Surface Exposure
+            </h2>
+            <div className="space-y-2">
+              {overview.attack_surface.map((item) => (
+                <div
+                  key={item.vulnerable_file}
+                  className="rounded border border-[#262830] bg-[#111216] p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-blue-400">{item.vulnerable_file}</span>
+                    <span className="font-mono text-[10px] uppercase text-rose-400">
+                      {item.highest_severity} · {item.finding_count} finding(s)
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Upstream callers:{" "}
+                    <span className="font-mono text-zinc-200">
+                      {item.upstream_callers.length
+                        ? item.upstream_callers.join(", ")
+                        : "None detected in Knowledge Graph"}
+                    </span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="rounded-lg border border-[#262830] bg-[#16181d] p-5">
           {isLoading ? (
