@@ -1044,3 +1044,75 @@ export function fetchBugDebugContext(
     )}`
   );
 }
+
+export interface TestGapItem {
+  file_path: string;
+  language: string;
+  symbol_count: number;
+  kg_degree: number;
+  suggested_test_path: string;
+  reason: string;
+}
+
+export interface TestGapOverviewResponse {
+  repository_id: number;
+  status: string;
+  source_files_count: number;
+  test_files_count: number;
+  untested_candidates: TestGapItem[];
+}
+
+export interface GeneratedTestResponse {
+  repository_id: number;
+  source_file: string;
+  suggested_test_path: string;
+  framework: string;
+  covered_symbols: string[];
+  test_code: string;
+}
+
+export interface RefactoringOpportunity {
+  opportunity_id: string;
+  title: string;
+  category: string;
+  severity: string;
+  file_path: string;
+  rationale: string;
+  impacted_dependents: string[];
+  safe_steps: string[];
+}
+
+export interface RefactoringPlanResponse {
+  repository_id: number;
+  status: string;
+  opportunities: RefactoringOpportunity[];
+}
+
+export function fetchTestGaps(
+  repoId: number | string
+): Promise<TestGapOverviewResponse> {
+  return apiRequest<TestGapOverviewResponse>(
+    `/api/v1/repositories/${repoId}/testing/gaps`
+  );
+}
+
+export function generateTestSkeleton(
+  repoId: number | string,
+  filePath: string
+): Promise<GeneratedTestResponse> {
+  return apiRequest<GeneratedTestResponse>(
+    `/api/v1/repositories/${repoId}/testing/generate`,
+    {
+      method: "POST",
+      body: JSON.stringify({ file_path: filePath }),
+    }
+  );
+}
+
+export function fetchRefactoringPlan(
+  repoId: number | string
+): Promise<RefactoringPlanResponse> {
+  return apiRequest<RefactoringPlanResponse>(
+    `/api/v1/repositories/${repoId}/refactoring/plan`
+  );
+}
