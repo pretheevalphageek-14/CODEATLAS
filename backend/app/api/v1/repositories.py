@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.security import get_optional_user_id, require_user_id
 from app.database.session import get_db
+from app.models.analysis import PullRequestReview
 from app.models.repository import RepositoryBranch
 from app.schemas.repository import (
     BranchOut,
@@ -19,6 +20,7 @@ from app.schemas.repository import (
     FileContentResponse,
     FileTreeNode,
     FileTreeResponse,
+    GitHubIntegrationStatusOut,
     GitHubRemoteRepoOut,
     LanguagesResponse,
     RepositoryConnectRequest,
@@ -336,3 +338,102 @@ async def get_repository_languages(
     github = GitHubService(settings)
     languages = await github.get_languages(repo.owner, repo.name, access_token=token)
     return LanguagesResponse(repository_id=repo.id, languages=languages)
+
+
+@router.get("/{repo_id}/github/status", response_model=GitHubIntegrationStatusOut)
+async def get_github_integration_status(
+    repo_id: int,
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> GitHubIntegrationStatusOut:
+    """Return GitHub connection, webhook readiness, and branch/PR sync counts."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    token = await get_user_github_token(db, user_id, settings)
+    branches_count = len(
+        (
+            await db.execute(
+                select(RepositoryBranch.id).where(
+                    RepositoryBranch.repository_id == repo.id
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    reviews_count = len(
+        (
+            await db.execute(
+                select(PullRequestReview.id).where(
+                    PullRequestReview.repository_id == repo.id
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return GitHubIntegrationStatusOut(
+        repository_id=repo.id,
+        source_type=repo.source_type,
+        default_branch=repo.default_branch,
+        selected_branch=repo.selected_branch,
+        github_token_connected=bool(token),
+        webhook_secret_configured=bool(settings.github_webhook_secret),
+        cached_branches_count=branches_count,
+        pr_reviews_count=reviews_count,
+        html_url=repo.html_url,
+    )
+
+
+@router.post("/{repo_id}/github/sync-branches", response_model=List[BranchOut])
+async def sync_github_branches(
+    repo_id: int,
+    user_id: Optional[int] = Depends(get_optional_user_id),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> List[BranchOut]:
+    """Refresh cached branches from GitHub for a GitHub-backed repository."""
+    repo = await get_accessible_repository(db, repo_id, user_id)
+    if repo.source_type == "github":
+        token = await get_user_github_token(db, user_id, settings)
+        github = GitHubService(settings)
+        remote_branches = await github.list_branches(
+            repo.owner, repo.name, access_token=token
+        )
+        existing = {
+            b.name: b
+            for b in (
+                await db.execute(
+                    select(RepositoryBranch).where(
+                        RepositoryBranch.repository_id == repo.id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        }
+        for rb in remote_branches:
+            bname = rb.get("name", "")
+            sha = (rb.get("commit") or {}).get("sha", "")
+            if not bname:
+                continue
+            if bname in existing:
+                existing[bname].commit_sha = sha
+                existing[bname].is_protected = bool(rb.get("protected", False))
+            else:
+                db.add(
+                    RepositoryBranch(
+                        repository_id=repo.id,
+                        name=bname,
+                        commit_sha=sha,
+                        is_protected=bool(rb.get("protected", False)),
+                    )
+                )
+        await db.commit()
+
+    rows = (
+        await db.execute(
+            select(RepositoryBranch).where(RepositoryBranch.repository_id == repo.id)
+        )
+    ).scalars().all()
+    return [BranchOut.model_validate(b, from_attributes=True) for b in rows]

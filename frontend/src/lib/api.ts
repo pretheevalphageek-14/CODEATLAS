@@ -1164,3 +1164,32 @@ export function fetchRepositoryCouplingAnalytics(
     `/api/v1/repositories/${repoId}/analytics/coupling`
   );
 }
+
+export interface GitHubIntegrationStatusOut {
+  repository_id: number;
+  source_type: string;
+  default_branch: string;
+  selected_branch: string;
+  github_token_connected: boolean;
+  webhook_secret_configured: boolean;
+  cached_branches_count: number;
+  pr_reviews_count: number;
+  html_url: string;
+}
+
+export function fetchGitHubIntegrationStatus(
+  repoId: number | string
+): Promise<GitHubIntegrationStatusOut> {
+  return apiRequest<GitHubIntegrationStatusOut>(
+    `/api/v1/repositories/${repoId}/github/status`
+  );
+}
+
+export function syncGitHubBranches(
+  repoId: number | string
+): Promise<BranchOut[]> {
+  return apiRequest<BranchOut[]>(
+    `/api/v1/repositories/${repoId}/github/sync-branches`,
+    { method: "POST" }
+  );
+}

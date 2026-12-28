@@ -118,6 +118,20 @@ class CommitOut(BaseModel):
     html_url: str
 
 
+class GitHubIntegrationStatusOut(BaseModel):
+    """Advanced GitHub integration & webhook diagnostics for a repository."""
+
+    repository_id: int
+    source_type: str
+    default_branch: str
+    selected_branch: str
+    github_token_connected: bool
+    webhook_secret_configured: bool
+    cached_branches_count: int
+    pr_reviews_count: int
+    html_url: str
+
+
 class LanguagesResponse(BaseModel):
     """Programming language byte distribution for a repository."""
 

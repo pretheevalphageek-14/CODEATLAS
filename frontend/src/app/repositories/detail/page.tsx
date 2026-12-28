@@ -28,12 +28,14 @@ import {
   fetchCodeChunks,
   fetchCommits,
   fetchFileDependencies,
+  fetchGitHubIntegrationStatus,
   fetchLanguages,
   fetchManifestPreview,
   fetchRepository,
   fetchRepositoryIntelligence,
   selectBranch,
   startRepositoryIndexing,
+  syncGitHubBranches,
   updateRepositoryExclusions,
 } from "@/lib/api";
 
@@ -131,6 +133,20 @@ function RepositoryDetailContent() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["repository", repoId] });
       await queryClient.invalidateQueries({ queryKey: ["manifest-preview", repoId] });
+    },
+  });
+
+  const { data: githubStatus } = useQuery({
+    queryKey: ["github-integration-status", repoId],
+    queryFn: () => fetchGitHubIntegrationStatus(repoId),
+    enabled: Boolean(repo),
+  });
+
+  const syncBranchesMutation = useMutation({
+    mutationFn: () => syncGitHubBranches(repoId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["repository-branches", repoId] });
+      await queryClient.invalidateQueries({ queryKey: ["github-integration-status", repoId] });
     },
   });
 
@@ -546,6 +562,40 @@ function RepositoryDetailContent() {
                 )}
               </div>
             </div>
+
+            {githubStatus && (
+              <div className="rounded-lg border border-[#262830] bg-[#16181d] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-medium text-zinc-100">
+                      GitHub Integration & Sync Diagnostics
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Source: {githubStatus.source_type} · Branch: {githubStatus.selected_branch} · Cached branches: {githubStatus.cached_branches_count} · PR reviews: {githubStatus.pr_reviews_count}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded border border-[#262830] bg-[#111216] px-2 py-1 text-[11px] text-zinc-300">
+                      Token: {githubStatus.github_token_connected ? "Connected" : "Public / Unauthenticated"}
+                    </span>
+                    <span className="rounded border border-[#262830] bg-[#111216] px-2 py-1 text-[11px] text-zinc-300">
+                      Webhook: {githubStatus.webhook_secret_configured ? "Configured" : "Not set"}
+                    </span>
+                    {githubStatus.source_type === "github" && (
+                      <button
+                        type="button"
+                        disabled={syncBranchesMutation.isPending}
+                        onClick={() => syncBranchesMutation.mutate()}
+                        className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        {syncBranchesMutation.isPending ? "Syncing..." : "Sync Branches"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         ) : null}
       </div>
