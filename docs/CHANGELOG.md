@@ -1,5 +1,12 @@
 # Changelog
 
+## Workstation Stages 2–12 — Complete AI Desktop Engineering Workstation (`2.1.0`)
+- **Stage 2 (Code Intelligence):** Added AST body hashing for duplicate code detection, Knowledge Graph dead symbol candidate detection, and index job versioning (`/code-intelligence`).
+- **Stage 3 & 9 (Performance & Stack-Trace Intelligence):** Added N+1 query detection, blocking async I/O detection, unbounded query detection (`/performance`), and stack-trace frame correlation against indexed symbols & KG edges (`/assistant/explain-stack-trace`).
+- **Stage 4, 6, 7 (Architecture Simulator, Git & Supply Chain):** Added non-mutating hypothetical architecture simulator (`/architecture/simulate`), external package supply-chain inventory (`/security/supply-chain`), Conventional Commit assistant, and PR changelog generator (`/git`).
+- **Stage 8 & 11 (API Explorer, DB Intelligence, Time Machine, Comparison):** Added `/api-explorer` with OpenAPI 3.1 export, `/database` schema intelligence, `/history` Codebase Time Machine, and `/compare` cross-repository comparison.
+- **Stage 10 (Agent Safety & Permissions):** Added `permission_tier`, `approval_status`, `estimated_tokens`, human approval checkpoints (`/agents/runs/{run_id}/approve`), and specialist roles (`documentation_specialist`, `performance_specialist`, `testing_specialist`).
+
 ## Workstation Stage 1 — Desktop Foundation & Native Workspace (`2.1.0-stage1`)
 - **Multi-Workspace Management:** Added `Workspace` ORM model, `/api/v1/workspaces` CRUD + `/backup` & `/restore` endpoints, and `/workspaces` UI (`WorkspaceManager`) supporting multiple open repositories, layout modes (`standard` / `split`), and JSON backup/restore.
 - **Command Palette (`Ctrl+K`):** Added interactive keyboard-navigable `CommandPalette` modal in `AppShell` for instant route navigation and repository switching.

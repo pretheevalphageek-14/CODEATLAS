@@ -956,7 +956,10 @@ export type AgentRole =
   | "architecture_analyst"
   | "bug_hunter"
   | "refactor_planner"
-  | "security_auditor";
+  | "security_auditor"
+  | "documentation_specialist"
+  | "performance_specialist"
+  | "testing_specialist";
 
 export interface AgentToolStep {
   step_index: number;
@@ -981,6 +984,9 @@ export interface AgentRunResponse {
   steps: AgentToolStep[];
   proposed_patches: SandboxedPatchProposal[];
   final_summary: string;
+  permission_tier?: string;
+  approval_status?: string;
+  estimated_tokens?: number;
   created_at: string;
 }
 
@@ -1271,4 +1277,85 @@ export function restoreWorkspaceBackup(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function approveAgentRun(
+  repoId: number | string,
+  runId: number,
+  decision: "approved" | "rejected"
+): Promise<AgentRunResponse> {
+  return apiRequest<AgentRunResponse>(
+    `/api/v1/repositories/${repoId}/agents/runs/${runId}/approve`,
+    {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    }
+  );
+}
+
+export function fetchDuplicateChunks(repoId: number | string) {
+  return apiRequest<{ repository_id: number; duplicate_groups: Array<{ fingerprint: string; occurrences: number; locations: Array<{ file_path: string; symbol_name: string; start_line: number; end_line: number }> }> }>(
+    `/api/v1/repositories/${repoId}/code-intelligence/duplicates`
+  );
+}
+
+export function fetchDeadSymbols(repoId: number | string) {
+  return apiRequest<{ repository_id: number; dead_symbol_candidates: Array<{ node_key: string; symbol_name: string; file_path: string | null; start_line: number | null; reason: string }> }>(
+    `/api/v1/repositories/${repoId}/code-intelligence/dead-code`
+  );
+}
+
+export function fetchIndexVersions(repoId: number | string) {
+  return apiRequest<{ repository_id: number; versions: Array<{ version_id: number; branch: string; status: string; incremental: boolean; processed_files: number; chunks_created: number; created_at: string | null }> }>(
+    `/api/v1/repositories/${repoId}/code-intelligence/index-versions`
+  );
+}
+
+export function fetchPerformanceAnalysis(repoId: number | string) {
+  return apiRequest<{ repository_id: number; total_findings: number; findings: Array<{ category: string; severity: string; file_path: string; symbol_name: string; line_number: number; description: string }> }>(
+    `/api/v1/repositories/${repoId}/performance/analyze`
+  );
+}
+
+export function fetchSupplyChain(repoId: number | string) {
+  return apiRequest<{ repository_id: number; manifest_files: string[]; external_package_count: number; external_packages: string[] }>(
+    `/api/v1/repositories/${repoId}/security/supply-chain`
+  );
+}
+
+export function suggestCommitMessage(repoId: number | string, diffText: string) {
+  return apiRequest<{ commit_message: string; files_detected: string }>(
+    `/api/v1/repositories/${repoId}/git/commit-message`,
+    { method: "POST", body: JSON.stringify({ diff_text: diffText }) }
+  );
+}
+
+export function fetchGitChangelog(repoId: number | string) {
+  return apiRequest<{ repository_id: number; changelog_markdown: string }>(
+    `/api/v1/repositories/${repoId}/git/changelog`
+  );
+}
+
+export function fetchApiExplorer(repoId: number | string) {
+  return apiRequest<{ repository_id: number; endpoint_count: number; endpoints: Array<{ method: string; path: string; handler: string; file_path: string; line_number: number; framework: string }>; openapi_spec: Record<string, unknown> }>(
+    `/api/v1/repositories/${repoId}/api-explorer`
+  );
+}
+
+export function fetchDatabaseIntelligence(repoId: number | string) {
+  return apiRequest<{ repository_id: number; model_count: number; models: Array<{ model_name: string; table_name: string | null; orm: string; file_path: string; line_number: number; fields: string[] }> }>(
+    `/api/v1/repositories/${repoId}/database-intelligence`
+  );
+}
+
+export function fetchCodebaseHistory(repoId: number | string) {
+  return apiRequest<{ repository_id: number; events: Array<{ kind: string; title: string; detail: string; timestamp: string }> }>(
+    `/api/v1/repositories/${repoId}/history`
+  );
+}
+
+export function compareRepositories(repoA: number | string, repoB: number | string) {
+  return apiRequest<{ repository_a: Record<string, unknown>; repository_b: Record<string, unknown> }>(
+    `/api/v1/compare?repo_a=${repoA}&repo_b=${repoB}`
+  );
 }

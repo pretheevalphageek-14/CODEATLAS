@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import {
+  approveAgentRun,
   fetchAgentRuns,
   fetchRepositories,
   runAutonomousAgent,
@@ -42,6 +43,21 @@ const AGENT_ROLES: { id: AgentRole; label: string; description: string }[] = [
     label: "Security Auditor",
     description: "Reviews auth boundaries, input validation, and risky patterns",
   },
+  {
+    id: "documentation_specialist",
+    label: "Docs Specialist",
+    description: "Audits missing module/API documentation and onboarding gaps",
+  },
+  {
+    id: "performance_specialist",
+    label: "Perf Specialist",
+    description: "Investigates N+1 queries, blocking async I/O, and hot paths",
+  },
+  {
+    id: "testing_specialist",
+    label: "Testing Specialist",
+    description: "Identifies untested critical paths and edge-case coverage gaps",
+  },
 ];
 
 export function AgentWorkspace() {
@@ -70,6 +86,14 @@ export function AgentWorkspace() {
     mutationFn: () => runAutonomousAgent(activeRepoId!, role, goal.trim(), 4),
     onSuccess: (created) => {
       setSelectedRunId(created.id);
+      queryClient.invalidateQueries({ queryKey: ["agent-runs", activeRepoId] });
+    },
+  });
+
+  const approvalMutation = useMutation({
+    mutationFn: (decision: "approved" | "rejected") =>
+      approveAgentRun(activeRepoId!, activeRun!.id, decision),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["agent-runs", activeRepoId] });
     },
   });
@@ -210,6 +234,40 @@ export function AgentWorkspace() {
             <p className="mt-3 rounded-lg border border-white/10 bg-black/30 p-3 text-xs leading-relaxed text-white/90">
               {activeRun.final_summary}
             </p>
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-white/5 px-2 py-0.5 font-mono text-[var(--accent-blue)]">
+                  tier: {activeRun.permission_tier ?? "proposed_modifications"}
+                </span>
+                <span className="rounded bg-white/5 px-2 py-0.5 font-mono text-[var(--accent-copper)]">
+                  status: {activeRun.approval_status ?? "pending_approval"}
+                </span>
+                <span className="rounded bg-white/5 px-2 py-0.5 font-mono text-zinc-300">
+                  ~{activeRun.estimated_tokens ?? 0} tokens
+                </span>
+              </div>
+              {activeRun.approval_status === "pending_approval" && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={approvalMutation.isPending}
+                    onClick={() => approvalMutation.mutate("approved")}
+                    className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-emerald-300 hover:bg-emerald-500/25"
+                  >
+                    Approve Plan
+                  </button>
+                  <button
+                    type="button"
+                    disabled={approvalMutation.isPending}
+                    onClick={() => approvalMutation.mutate("rejected")}
+                    className="rounded border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-rose-300 hover:bg-rose-500/25"
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div className="mt-3 space-y-2">
               {activeRun.steps.map((step) => (

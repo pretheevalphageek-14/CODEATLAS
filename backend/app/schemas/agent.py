@@ -9,6 +9,9 @@ AgentRole = Literal[
     "bug_hunter",
     "refactor_planner",
     "security_auditor",
+    "documentation_specialist",
+    "performance_specialist",
+    "testing_specialist",
 ]
 
 
@@ -41,4 +44,12 @@ class AgentRunResponse(BaseModel):
     steps: List[AgentToolStep] = []
     proposed_patches: List[SandboxedPatchProposal] = []
     final_summary: str
+    permission_tier: str = "proposed_modifications"
+    approval_status: str = "pending_approval"
+    estimated_tokens: int = 0
     created_at: datetime
+
+
+class AgentApprovalRequest(BaseModel):
+    decision: Literal["approved", "rejected"]
+    reviewer_note: str = Field(default="", max_length=500)

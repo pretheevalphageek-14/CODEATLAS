@@ -42,6 +42,9 @@ def _to_response(row: AgentRun) -> AgentRunResponse:
             for p in json.loads(row.proposed_patches_json or "[]")
         ],
         final_summary=row.final_summary,
+        permission_tier=row.permission_tier,
+        approval_status=row.approval_status,
+        estimated_tokens=row.estimated_tokens,
         created_at=row.created_at,
     )
 
@@ -238,6 +241,7 @@ async def execute_agent_run(
             )
         )
 
+    est_tokens = max(50, (len(goal) + len(final_summary) + len(retrieval.context_text[:4000])) // 4)
     row = AgentRun(
         repository_id=repo.id,
         agent_role=agent_role,
@@ -246,6 +250,9 @@ async def execute_agent_run(
         steps_json=json.dumps([s.model_dump() for s in steps]),
         proposed_patches_json=json.dumps([p.model_dump() for p in proposals]),
         final_summary=final_summary,
+        permission_tier="proposed_modifications" if proposals else "read_only",
+        approval_status="pending_approval" if proposals else "approved",
+        estimated_tokens=est_tokens,
     )
     db.add(row)
     await db.commit()
@@ -266,3 +273,25 @@ async def list_agent_runs(db: AsyncSession, repo_id: int) -> List[AgentRunRespon
         .all()
     )
     return [_to_response(r) for r in rows]
+
+
+async def review_agent_run_approval(
+    db: AsyncSession, repo_id: int, run_id: int, decision: str
+) -> AgentRunResponse:
+    row = (
+        await db.execute(
+            select(AgentRun).where(
+                AgentRun.repository_id == repo_id, AgentRun.id == run_id
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Agent run not found."
+        )
+    row.approval_status = decision
+    await db.commit()
+    await db.refresh(row)
+    return _to_response(row)
